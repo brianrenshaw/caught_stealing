@@ -65,14 +65,14 @@ else
     check "DB exists" 0 "missing $DB_PATH"
 fi
 
-# Soft check: Cardinals daily report. WARN-only — failure here doesn't fail the verifier
-# because the fantasy report is the primary deliverable; Cardinals is desirable but
-# not blocking.
+# Hard check: Cardinals daily report present. Escalated from soft WARN to hard FAIL
+# after the July 3-8 outage went unnoticed for six days — Claude CLI subprocess hung,
+# no local MD was written, verifier warned silently, blog quietly stopped updating.
 CARDINALS_MD="$ANALYSIS_DIR/${TODAY}_cardinals-daily.md"
 if [ -f "$CARDINALS_MD" ]; then
-    echo "  PASS  Cardinals daily report present"
+    check "Cardinals daily report present" 1 ""
 else
-    echo "  WARN  Cardinals daily report missing ($CARDINALS_MD) — soft check, not failing"
+    check "Cardinals daily report present" 0 "no ${TODAY}_cardinals-daily.md in $ANALYSIS_DIR — check ingest log for writer timeout / CLI error"
 fi
 
 # Hard check: a quarantined fact-check-failed report. If the runner generated a
@@ -102,18 +102,19 @@ else
     check "Blot post published" 0 "local Cardinals MD exists but Blot post is missing at $BLOT_POST — run scripts/republish_to_blot.sh to retry"
 fi
 
-# Soft check: MLB roundup local + Blot artifacts.
+# Hard check: MLB roundup local + Blot artifacts. Also escalated from soft WARN
+# to hard FAIL after the July 3-8 outage.
 ROUNDUP_MD="$ANALYSIS_DIR/${TODAY}_mlb-roundup.md"
 ROUNDUP_BLOT="$HOME/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/MLB/${TODAY}-mlb-roundup.md"
 if [ -f "$ROUNDUP_MD" ]; then
-    echo "  PASS  MLB roundup local MD present"
+    check "MLB roundup local MD present" 1 ""
     if [ -f "$ROUNDUP_BLOT" ]; then
-        echo "  PASS  MLB roundup published to Blot"
+        check "MLB roundup published to Blot" 1 ""
     else
-        echo "  WARN  MLB roundup local MD exists but Blot post missing at $ROUNDUP_BLOT"
+        check "MLB roundup published to Blot" 0 "local MD exists but Blot post missing at $ROUNDUP_BLOT"
     fi
 else
-    echo "  WARN  MLB roundup missing ($ROUNDUP_MD) — soft check, not failing"
+    check "MLB roundup local MD present" 0 "no ${TODAY}_mlb-roundup.md in $ANALYSIS_DIR — check ingest log for writer timeout / CLI error"
 fi
 
 # Hard check: a quarantined fact-check-failed roundup. If the runner generated
