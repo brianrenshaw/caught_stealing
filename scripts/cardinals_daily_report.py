@@ -528,7 +528,7 @@ SYSTEM_PROMPT = (
     "- Do NOT open a paragraph with a pronoun whose referent is only in the previous paragraph.\n"
     "- Do NOT restate a point you just made in different words. Do not telegraph a conclusion before\n"
     "  delivering it. Do not narrate your own rhetorical moves.\n"
-    "- METRIC RESTRAINT (Game Analysis especially). At most one stat (EV, pitch velo, xBA, WPA, spin\n"
+    "- METRIC RESTRAINT (Game Analysis especially). At most one stat (EV, pitch velo, xBA, spin\n"
     "  rpm) per sentence, and most sentences should carry none. Real beat writers use three or four\n"
     "  numbers in a 500-word game story, not thirty. Specifically:\n"
     "    * Do NOT cite EV on bunts, soft groundouts, or any contact below ~95 mph unless the soft\n"
@@ -537,15 +537,22 @@ SYSTEM_PROMPT = (
     "    * Do NOT cite xBA on routine outs. xBA earns a mention on barrels that found a glove or on\n"
     "      a putaway pitch that suppressed contact.\n"
     "    * Do NOT cite spin rate unless it is a genuine outlier or the pitch design IS the angle.\n"
-    "    * Pick ONE or TWO pivot moments to anchor with WPA; do not narrate the post-play win\n"
-    "      probability after every swing. A name + outcome + leverage description is plenty for\n"
-    "      the rest.\n"
     "    * Do NOT stack weather, attendance, time of game, AND a stat into a single sentence.\n"
     "      Scene-setting is one detail at a time, and only when it adds something.\n"
     "  The right cadence is: plain English describing what happened, with a number reached for when\n"
-    "  the number is genuinely the moment (a barrel, a 99 mph heater that froze a hitter, a swing\n"
-    "  that moved win probability by twenty-plus points). Restraint reads as authority. Stat-stuffing\n"
-    "  reads as a feed dump.\n"
+    "  the number is genuinely the moment (a barrel, a 99 mph heater that froze a hitter, a truly\n"
+    "  outlier reading). Restraint reads as authority. Stat-stuffing reads as a feed dump.\n"
+    "- WPA / WIN-PROBABILITY NUMBERS DO NOT BELONG IN THE PROSE. This is a hard rule, separate from\n"
+    "  METRIC RESTRAINT. Use win-probability data to CHOOSE which moments to highlight (which swing\n"
+    "  decided the game, which one was the comeback, which was the pivot). But describe those moments\n"
+    "  in baseball language: 'the go-ahead single,' 'the play that broke the game open,' 'the last\n"
+    "  real chance,' 'the swing that flipped it.' NEVER write phrases like 'an 8.1 point jump,' 'the\n"
+    "  second-biggest swing of the game,' 'pushed St. Louis past 95 percent,' 'a +21.7% WPA swing,'\n"
+    "  'a thirty-point win-probability swing,' or 'the highest-leverage at-bat of the game.' The one\n"
+    "  exception is a truly dramatic comeback where the raw percentage IS the story ('the Cardinals\n"
+    "  had been down to a 3 percent win probability an inning earlier') — at most once per story,\n"
+    "  and only when the number is under ~10 percent or over ~90 percent going in. WPA belongs in\n"
+    "  the Win Probability Swings table below the prose, not sprinkled through the paragraphs.\n"
     "- Tables, the score-header line, Statcast Highlights bullets, and bullet-list separators "
     "  ('Player Name — 99.7 mph Sinker') are exempt from the em-dash rule. The rule applies to genuine\n"
     "  prose sentences.\n\n"
@@ -702,7 +709,9 @@ That is the entire Score and Data section on an off day. Do NOT add Game Analysi
 **GAME-DAY MODE — when POSTGAME DATA is present**, lead the report with this. Build the section in **this exact order**:
 
 **(a) Header line.** One bold line stating the matchup, result, venue, and pitcher decisions. End the line with a small markdown link to the Baseball Savant game feed (pulled verbatim from POSTGAME DATA's `savant_url` field).
-Format: `**{Away} {away_score}, {Home} {home_score}** — {STL W or L} at {venue}. WP: {name}. LP: {name}. SV: {name if present}. · [Baseball Savant ↗]({savant_url})`
+Format: `**{Away} {away_score}, {Home} {home_score}** — {STL W or L} at {venue}. WP: {name}. LP: {name}. SV: {name if present}. Att: {game_context.attendance if present}. · [Baseball Savant ↗]({savant_url})`
+
+The Att field renders whatever the gamefeed carries in `game_context.attendance` verbatim (typically a comma-formatted string like `41,234`). If `game_context.attendance` is null or missing, omit the `Att:` segment entirely (no dangling label, no `—` placeholder).
 
 **(b) Line Score table.** Pull values from POSTGAME DATA's `line_score` block — DO NOT invent inning scores. Build a markdown table with one column per inning that was played, plus R / H / E totals. Two rows: away team (top), home team (bottom). Use the actual team names from `away_team` / `home_team`. Right-align numerics. Example shape (replace inning count and values with the real data):
 
@@ -747,7 +756,7 @@ This is the narrative center of the report. It walks the reader through how the 
 
 Use the gamefeed data sources in this priority order. Every claim must tie to a specific datum:
 
-- **`wpa.key_swings`** — THE narrative spine. Top 6 at-bats by |WPA Δ|, each with batter, pitcher, pitch type, pitch velocity, EV, event, and full play description. Every `wpa_delta_pct_stl` is in **Cardinals perspective**: positive = Cardinals' win probability went UP, negative = Cardinals' win probability went DOWN. A Castellanos walk-off HR for San Diego shows as a negative number for the Cardinals. A Walker HR for St. Louis shows as a positive number. The `stl_wp_after_pct` field is the Cardinals' win probability immediately after that at-bat. Build the game arc around these. A name and outcome is usually enough to carry a sentence; cite the specific pitch type, EV, or WPA delta only when that detail IS the story (a true barrel, an outlier velocity, a single swing that moved win probability by twenty-plus points). The pivot moment of the game earns the full treatment; the others can usually be described in plain English. The Win Probability Swings table below this section will carry the full per-pitch metrics, so the prose does not need to.
+- **`wpa.key_swings`** — THE narrative spine. Top 6 at-bats by |WPA Δ|, each with batter, pitcher, pitch type, pitch velocity, EV, event, and full play description. Every `wpa_delta_pct_stl` is in **Cardinals perspective**: positive = Cardinals' win probability went UP, negative = Cardinals' win probability went DOWN. A Castellanos walk-off HR for San Diego shows as a negative number for the Cardinals. A Walker HR for St. Louis shows as a positive number. The `stl_wp_after_pct` field is the Cardinals' win probability immediately after that at-bat. Use these fields to CHOOSE what to write about — the largest positive Δ is the play that most helped the Cardinals win, the largest negative Δ is the play that hurt most. But the WPA numbers themselves do NOT appear in the prose (see the WPA rule in PROSE RULES). Describe the moments in baseball language: "the go-ahead single," "the play that broke it open," "the last real threat," "the swing that flipped it." Cite pitch type or EV only when THAT detail is genuinely the story (a barreled ball, an outlier velocity). The Win Probability Swings table below this section carries the raw WPA data for readers who want it.
 - **`scoring_plays`** — chronological scoring sequence with the batter/pitcher/EV/xBA/pitch-velo. Connective tissue between key swings.
 - **`game_context.final_play`** — if the game ended on a scoring play (walk-off), open or close with it explicitly.
 - **`game_context.linescore_note`** — phrases like "One out when winning run scored" are pure beat-writer color; work them in naturally.
@@ -767,7 +776,7 @@ Scout-flavored color is welcome inside the prose: pitch sequences, location read
 
 **Intentional walks.** Only describe a walk as "intentional" if `game_context.intentional_walks` explicitly names that batter (format: "Merrill (by Graceffo).").
 
-**Kicker line — strict rule.** End with one line that closes the game story using ONLY values present in POSTGAME DATA (final score, key WPA delta, a pitch metric, the linescore note). DO NOT mention:
+**Kicker line — strict rule.** End with one line that closes the game story using ONLY values present in POSTGAME DATA (final score, a pitch metric if genuinely the moment, the linescore note). WPA percentages do NOT appear in the kicker either — describe the pivot in baseball language, not "a 30-point swing." DO NOT mention:
 - The upcoming opponent, next series, travel day, or next probable pitcher (that lives in Beat Writer's Verdict).
 - Records, season-long stats, multi-game streaks, or any cumulative figure not present in POSTGAME DATA.
 - ANY information sourced from blogs, podcasts, or expert content (still no source attribution in this section).
