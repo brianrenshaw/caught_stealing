@@ -1,11 +1,12 @@
-"""Open Graph banner generator for Cardinals daily Blot posts.
+"""Open Graph banner generators for Cardinals Blot posts.
 
-Generates a 1200x630 PNG branded with the historical 1971-97 St. Louis
-Cardinals logo plus game data (score, opponent, date, W/L). Embedded as
-the first inline image in the post so Blot's {{#thumbnail.large}} resolves
-to it for iMessage / social link previews.
+Two entry points: `generate_og_banner` for the daily game recap and
+`generate_analysis_banner` for longer Analysis pieces. Both render a 1200x630
+PNG branded with the historical 1971-97 St. Louis Cardinals logo, embedded as
+the first inline image in the post so Blot's {{#thumbnail.large}} resolves to
+it for iMessage / social link previews.
 
-Layout (1200x630, navy bg, red 8px bottom rule):
+Daily layout (1200x630, navy bg, red 8px bottom rule):
     +-----------------------------------------------+
     |                                               |
     |   [LOGO 380x380]   CARDINALS DAILY  ─────     |  ← yellow wordmark + underline
@@ -272,6 +273,93 @@ def generate_og_banner(
         sub_font = _font(34, WGHT_REGULAR)
         date_long = game_date.strftime("%A, %B %-d, %Y")
         draw.text((RIGHT_X, 410), date_long, font=sub_font, fill=YELLOW)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_path, format="PNG", optimize=True)
+    return out_path
+
+
+def _wrap_text(
+    text: str, font: ImageFont.FreeTypeFont, max_width: int, max_lines: int
+) -> list[str]:
+    """Greedy word wrap. Truncates with an ellipsis once max_lines is reached."""
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        bbox = font.getbbox(candidate)
+        if (bbox[2] - bbox[0]) <= max_width or not current:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+            if len(lines) == max_lines:
+                break
+    if current and len(lines) < max_lines:
+        lines.append(current)
+    if len(lines) == max_lines and len(" ".join(lines).split()) < len(words):
+        lines[-1] = lines[-1].rstrip(",.;:") + "…"
+    return lines
+
+
+def generate_analysis_banner(
+    title: str,
+    out_path: Path,
+    stat: str | None = None,
+    subtitle: str | None = None,
+) -> Path:
+    """Render a 1200x630 OG banner for an Analysis post.
+
+    Shares the daily banner's navy/red/yellow identity and left-hand logo so the
+    two post types read as one site. The score line is replaced by an optional
+    headline figure (`stat`, e.g. "66-13") above the wrapped post title.
+
+    Layout (1200x630, navy bg, red 8px bottom rule):
+        +-----------------------------------------------+
+        |   [LOGO 420x420]   CARDINALS ANALYSIS ────    |  ← yellow wordmark
+        |     centered                                  |
+        |     vertically     66-13                      |  ← big white figure
+        |                                               |
+        |                    Thirteen Late Leads Gone   |  ← wrapped white title
+        |                                               |
+        |                    August 22, 2026            |  ← yellow subtitle
+        +-----------------------------------------------+
+    """
+    canvas = Image.new("RGB", (WIDTH, HEIGHT), NAVY)
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle((0, HEIGHT - 8, WIDTH, HEIGHT), fill=RED)
+
+    LOGO_SIZE = 420
+    logo = _logo_circle(LOGO_SIZE)
+    canvas.paste(logo, (55, (HEIGHT - LOGO_SIZE) // 2 - 8), logo)
+
+    RIGHT_X = 540
+    max_width = WIDTH - RIGHT_X - 40
+
+    wm_font = _font(40, WGHT_BOLD)
+    wm_y = 100
+    wm_width = _draw_letterspaced(
+        draw, "CARDINALS ANALYSIS", (RIGHT_X, wm_y), wm_font, YELLOW, spacing=3
+    )
+    draw.rectangle((RIGHT_X, wm_y + 56, RIGHT_X + wm_width, wm_y + 60), fill=YELLOW)
+
+    # With a headline figure the title sits lower and smaller; without one it
+    # takes the whole right column and gets an extra line.
+    if stat:
+        stat_font = _fit_font(stat, max_width, WGHT_BOLD, max_size=118, min_size=64)
+        draw.text((RIGHT_X, 205), stat, font=stat_font, fill=WHITE)
+        title_y, title_max, title_lines = 360, 52, 2
+    else:
+        title_y, title_max, title_lines = 230, 66, 3
+
+    title_font = _fit_font(title, max_width, WGHT_BOLD, max_size=title_max, min_size=34)
+    for i, line in enumerate(_wrap_text(title, title_font, max_width, title_lines)):
+        line_y = title_y + i * (title_font.size + 12)
+        draw.text((RIGHT_X, line_y), line, font=title_font, fill=WHITE)
+
+    if subtitle:
+        draw.text((RIGHT_X, 530), subtitle, font=_font(32, WGHT_REGULAR), fill=YELLOW)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path, format="PNG", optimize=True)
