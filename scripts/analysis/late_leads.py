@@ -195,6 +195,95 @@ def league_table(start: str, end: str) -> list[dict]:
     return sorted(acc.values(), key=lambda r: -(r["late"] - r["late_w"]))
 
 
+def rate_report(team_id: int, start: str, end: str) -> dict:
+    """League-relative rates for one club: lead-margin matching, per-inning runs
+    allowed, and the late-inning run decomposition by game state.
+
+    Margin matching is the important one. "Leading after six" lumps a one-run
+    lead with a seven-run lead, and a club that holds thin leads will lose more
+    of them than a flat league win rate predicts, without being any worse at
+    holding them. Comparing each lead to how the league fares from that exact
+    margin removes the confound.
+    """
+    games = [g for g in fetch_games(start, end) if is_analyzable(g)]
+
+    by_margin: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    inn_ra: dict[int, dict[int, float]] = defaultdict(lambda: defaultdict(float))
+    played: dict[int, int] = defaultdict(int)
+    mine: dict[str, list] = {"margins": [], "lead_w": 0, "tie_g": 0, "tie_w": 0}
+    close = {"g": 0, "rs": 0, "ra": 0}
+    decided = {"g": 0, "rs": 0, "ra": 0}
+    lg_rs = lg_ra = lg_n = 0
+
+    for g in games:
+        for side in ("home", "away"):
+            tid = g["teams"][side]["team"]["id"]
+            opp = "away" if side == "home" else "home"
+            played[tid] += 1
+            lg_n += 1
+            points = half_innings(g, side == "home")
+            after6 = [p for p in points if p[0] <= 6][-1]
+            margin = after6[2] - after6[3]
+            won = bool(g["teams"][side].get("isWinner"))
+            if margin > 0:
+                by_margin[margin][0] += won
+                by_margin[margin][1] += 1
+            for i in g["linescore"]["innings"]:
+                ra = i.get(opp, {}).get("runs") or 0
+                rs = i.get(side, {}).get("runs") or 0
+                inn_ra[tid][min(i["num"], 10)] += ra
+                if i["num"] > 6:
+                    lg_rs += rs
+                    lg_ra += ra
+            if tid != team_id:
+                continue
+            if margin > 0:
+                mine["margins"].append(margin)
+                mine["lead_w"] += won
+            elif margin == 0:
+                mine["tie_g"] += 1
+                mine["tie_w"] += won
+            bucket = close if abs(margin) <= 3 else decided
+            bucket["g"] += 1
+            for i in g["linescore"]["innings"]:
+                if i["num"] > 6:
+                    bucket["rs"] += i.get(side, {}).get("runs") or 0
+                    bucket["ra"] += i.get(opp, {}).get("runs") or 0
+
+    lg_rs_pg, lg_ra_pg = lg_rs / lg_n, lg_ra / lg_n
+    # Expected wins from this club's own leads, matched margin for margin.
+    exp_leads = sum(by_margin[m][0] / by_margin[m][1] for m in mine["margins"])
+    tie_exp = mine["tie_g"] * 0.5
+
+    per_inning = []
+    for n in range(7, 10):
+        team_pg = inn_ra[team_id][n] / played[team_id]
+        lg_pg = sum(inn_ra[t][n] for t in played) / sum(played.values())
+        worse = sorted(played, key=lambda t: -inn_ra[t][n] / played[t])
+        per_inning.append((n, team_pg, lg_pg, worse.index(team_id) + 1))
+
+    def split(b: dict) -> tuple[float, float, float]:
+        ra_d = b["ra"] - lg_ra_pg * b["g"]
+        rs_d = b["rs"] - lg_rs_pg * b["g"]
+        return ra_d, rs_d, rs_d - ra_d
+
+    return {
+        "leads": len(mine["margins"]),
+        "lead_w": mine["lead_w"],
+        "lead_exp": exp_leads,
+        "mean_margin": sum(mine["margins"]) / len(mine["margins"]),
+        "lg_mean_margin": sum(m * by_margin[m][1] for m in by_margin)
+        / sum(v[1] for v in by_margin.values()),
+        "tie_g": mine["tie_g"],
+        "tie_w": mine["tie_w"],
+        "tie_exp": tie_exp,
+        "delta": (mine["lead_w"] - exp_leads) + (mine["tie_w"] - tie_exp),
+        "per_inning": per_inning,
+        "close": (close["g"],) + split(close),
+        "decided": (decided["g"],) + split(decided),
+    }
+
+
 def _fmt(row: dict) -> str:
     ha = "vs" if row["home"] else "@"
     return (
@@ -210,6 +299,11 @@ def main() -> None:
     ap.add_argument("--start", default=f"{date.today().year}-03-01")
     ap.add_argument("--end", default=date.today().isoformat())
     ap.add_argument("--league", action="store_true", help="also print the 30-team table")
+    ap.add_argument(
+        "--rates",
+        action="store_true",
+        help="league-relative rates: margin matching, per-inning, run decomposition",
+    )
     ap.add_argument("--json", dest="json_out", help="write full results to this path")
     args = ap.parse_args()
 
@@ -264,6 +358,40 @@ def main() -> None:
         print(
             f"\nMLB average: {sum(r['cb'] for r in table) / n:.1f} comeback wins, "
             f"{sum(r['late'] - r['late_w'] for r in table) / n:.1f} late-lead losses"
+        )
+
+    if args.rates:
+        r = rate_report(args.team, args.start, args.end)
+        print("\n" + "=" * 74)
+        print("MARGIN-MATCHED (each lead compared to the league at that exact margin)")
+        print(f"  mean lead margin {r['mean_margin']:.2f} vs league {r['lg_mean_margin']:.2f}")
+        print(
+            f"  {r['leads']} leads: won {r['lead_w']}, expected {r['lead_exp']:.2f}"
+            f"  -> {r['lead_w'] - r['lead_exp']:+.2f}"
+        )
+        print(
+            f"  {r['tie_g']} ties:  won {r['tie_w']}, expected {r['tie_exp']:.2f}"
+            f"  -> {r['tie_w'] - r['tie_exp']:+.2f}"
+        )
+        print(f"  NET {r['delta']:+.2f} games")
+
+        print("\nRUNS ALLOWED PER GAME, BY INNING")
+        for n, team_pg, lg_pg, rank in r["per_inning"]:
+            print(
+                f"  {n}th: {team_pg:.3f} vs league {lg_pg:.3f}  "
+                f"({team_pg - lg_pg:+.3f})  {rank} of 30 worst"
+            )
+
+        print("\nINNINGS 7+ RUN DECOMPOSITION (vs a league-average club)")
+        for lbl, key in (("within 3 after six", "close"), ("already decided", "decided")):
+            g, ra_d, rs_d, net = r[key]
+            print(
+                f"  {lbl:<20} {g:>4} games   allowed {ra_d:+6.1f}   "
+                f"scored {rs_d:+6.1f}   net {net:+6.1f}"
+            )
+        total = r["close"][3] + r["decided"][3]
+        print(
+            f"  {'total':<20} {r['close'][0] + r['decided'][0]:>4} games{'':>32}net {total:+6.1f}"
         )
 
     if args.json_out:

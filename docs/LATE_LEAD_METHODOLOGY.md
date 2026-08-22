@@ -124,11 +124,64 @@ uv run python -m scripts.analysis.late_leads --end 2026-08-22     # frozen date
 uv run python -m scripts.analysis.late_leads --league             # 30-team table
 uv run python -m scripts.analysis.late_leads --team 158           # any club
 uv run python -m scripts.analysis.late_leads --json out.json      # full rows
+uv run python -m scripts.analysis.late_leads --rates              # league-relative rates
 ```
 
 The league table doubles the work, since each game is classified once for the
 home club and once for the away club, and it pulls the full slate rather than one
 team's schedule.
+
+## Rates, and the margin trap
+
+Raw counts reward opportunity. A club that reaches the seventh tied or ahead more
+often than anyone has more chances to lose from there, so "13 late-lead losses"
+says as much about opportunity as about ability.
+
+Correcting for opportunity alone is not enough either. "Leading after six" lumps
+a one-run lead with a seven-run lead, and the league converts those at .699 and
+about .985. A club holding thin leads loses more of them than a flat league win
+rate predicts, without being any worse at holding them.
+
+`--rates` matches each lead to the league's win rate at that exact margin. For
+the 2026 Cardinals it moves the verdict from below average to average:
+
+| Method | Delta |
+| --- | --- |
+| Flat league rate (.864 leading, .500 tied) | -1.22 games |
+| Margin-matched | **+0.05 games** |
+
+Their mean lead after six is 2.87 against a league 3.29, and a third of their
+leads are a single run against a league quarter. Any comparison that skips this
+step will call a thin-lead club bad at protecting leads.
+
+## Runs, and where leverage hides
+
+Outcome measures and run measures disagree here, and both are right. From the
+seventh inning on the Cardinals are 34 runs worse than a league-average club, yet
+their record from those spots is average. `--rates` splits the 34 by game state:
+
+| Game state after six | Games | Runs allowed | Runs scored | Net |
+| --- | ---: | ---: | ---: | ---: |
+| Within three | 101 | +29.8 | +8.8 | -21.0 |
+| Already decided | 29 | -6.8 | -19.8 | -13.0 |
+
+Two things fall out. The bullpen damage is concentrated in close games rather
+than blowouts, so it cannot be waved off as garbage time. And the blowout deficit
+is entirely the offense going quiet, which is a different problem wearing the
+same total.
+
+The per-inning breakdown locates the bullpen half precisely. The seventh runs
+below league average and the ninth is fourth worst in baseball, worth about 19
+runs on its own.
+
+## Attributing runs to pitchers
+
+When a reliever inherits runners and they score, the runs belong to the pitcher
+who put them on, not the one on the mound. The MLB API exposes this as
+`responsiblePitcher` on each scoring runner. The two attributions disagree
+materially: charging by pitcher-on-mound gives O'Brien 22 ninth-inning runs and
+Svanson 15, while responsible-pitcher scoring reverses them to Svanson 20 and
+O'Brien 19. Use `responsiblePitcher`, which is what a box score does.
 
 ## Results, 2026 through August 22
 
@@ -147,8 +200,10 @@ baseball against a league mean of 10.5. Detroit leads with 19, Texas has 2.
 
 Running the test in the other direction gives 11 comeback wins, four of them from
 a deficit still standing when the ninth began. Against 13 late-lead losses that
-is a net of -2, which places St. Louis 21st. The league mean is 10.5 on both
-sides, so the comeback rate is ordinary and the giveaway rate is not.
+is a net of -2, which places St. Louis 21st on raw counts. Margin-matched, the
+same club is +0.05 games, and its Pythagorean record is 65.9 against 66 actual.
+The raw counts and the rates tell different stories, and the rates are the ones
+that survive a control.
 
 Three of the 11 comebacks are also among the 9 blow-and-recover games, since the
 club surrendered its own lead, fell behind, and climbed back. The two lists
