@@ -95,10 +95,26 @@ The schedule returns 135 rows for the 2026 Cardinals through August 22, covering
 | Surrendered the lead | Led after 6, then reached a half-inning at or behind |
 | Fell behind | Surrendered the lead and actually trailed, rather than only tying |
 | Held a lead in the 7th or later | Led after 6, **or** went ahead at any later half |
+| Trailed late | Trailed after 6, **or** fell behind at any later half |
+| Comeback win | Trailed late and won |
+| Net | Comeback wins minus late-lead losses |
 
 "Surrendered the lead" counts a tie as a surrender. A one-run lead that becomes a
 tie has been given away in the sense the question is asking about, even though
 the club is not yet losing.
+
+### Measuring the deficit
+
+The size of a comeback must be measured from the after-6 state onward, including
+that state itself, rather than from the 7th inning onward. A club that trailed
+3-5 after six and scored seven in the top of the 7th never trails at any
+half-inning numbered above 6, so a deficit computed only over those points comes
+back negative and the game drops out of the comeback set entirely. The July 2
+game in Atlanta is the case that exposed this.
+
+The same asymmetry does not affect `held_late`, which is why the bug survived one
+round of review: the lead-side definition already special-cases the after-6 state
+by starting from `led6`.
 
 ## Reproducing
 
@@ -126,8 +142,17 @@ team's schedule.
 Nine of the 53 wins came after the lead was surrendered and won back. Three of
 those nine involved actually trailing.
 
-Thirteen losses after a 7th-inning-or-later lead ranks 8th-most in baseball
-against a league mean of 10.5. Detroit leads with 19, Texas has 2.
+Thirteen losses after a 7th-inning-or-later lead ties Pittsburgh for 7th-most in
+baseball against a league mean of 10.5. Detroit leads with 19, Texas has 2.
+
+Running the test in the other direction gives 11 comeback wins, four of them from
+a deficit still standing when the ninth began. Against 13 late-lead losses that
+is a net of -2, which places St. Louis 21st. The league mean is 10.5 on both
+sides, so the comeback rate is ordinary and the giveaway rate is not.
+
+Three of the 11 comebacks are also among the 9 blow-and-recover games, since the
+club surrendered its own lead, fell behind, and climbed back. The two lists
+overlap and must not be added together.
 
 ## Known limits
 

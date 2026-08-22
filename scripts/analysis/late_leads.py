@@ -109,6 +109,14 @@ def classify(game: dict, side: str) -> dict:
     tied6 = after6[0] == after6[1]
     # Held a lead at any point from the 7th on, however briefly.
     held_late = led6 or any(p[2] > p[3] for p in post_6)
+    # Mirror image: trailed at any point from the end of the 6th on. The deficit
+    # must be measured from the after-6 state onward, not from the 7th onward,
+    # or a team that trailed after six and went ahead in the 7th reports a
+    # negative "deficit" and drops out of the comeback set.
+    deficits = [after6[1] - after6[0]] + [p[3] - p[2] for p in post_6]
+    trailed_late = max(deficits) > 0
+    # Score after the last half of the 8th, for "still losing entering the 9th".
+    after8 = next((p for p in reversed(points) if p[0] <= 8), through_6)
     # First half-inning after the 6th at which the lead was no longer held.
     surrendered = next((p for p in post_6 if p[2] <= p[3]), None) if led6 else None
 
@@ -125,6 +133,9 @@ def classify(game: dict, side: str) -> dict:
         "held_late": held_late,
         "surrendered_at": surrendered[:2] if surrendered else None,
         "fell_behind": any(p[2] < p[3] for p in post_6),
+        "trailed_late": trailed_late,
+        "max_deficit_late": max(deficits),
+        "after8": (after8[2], after8[3]),
         "sequence": " ".join(f"{h}{n}:{a}-{b}" for n, h, a, b in post_6),
     }
 
@@ -142,6 +153,7 @@ def analyze(team_id: int, start: str, end: str) -> dict:
     led = [r for r in rows if r["led6"]]
     tied = [r for r in rows if r["tied6"]]
     late = [r for r in rows if r["held_late"]]
+    trailed = [r for r in rows if r["trailed_late"]]
     return {
         "analyzed": len(rows),
         "skipped": skipped,
@@ -153,13 +165,18 @@ def analyze(team_id: int, start: str, end: str) -> dict:
         "recovered": [r for r in led if r["won"] and r["surrendered_at"]],
         "late_lost": [r for r in late if not r["won"]],
         "late_won": [r for r in late if r["won"]],
+        # Comeback wins: trailed at any point from the end of the 6th and won.
+        "comebacks": [r for r in trailed if r["won"]],
+        "trailed_late": trailed,
+        # Of those, the ones still losing when the 9th began.
+        "comebacks_from_9th": [r for r in trailed if r["won"] and r["after8"][0] < r["after8"][1]],
     }
 
 
 def league_table(start: str, end: str) -> list[dict]:
     games = [g for g in fetch_games(start, end) if is_analyzable(g)]
     acc: dict[int, dict] = defaultdict(
-        lambda: {"name": "", "lt": 0, "lt_w": 0, "late": 0, "late_w": 0}
+        lambda: {"name": "", "lt": 0, "lt_w": 0, "late": 0, "late_w": 0, "cb": 0}
     )
     for g in games:
         for side in ("home", "away"):
@@ -173,6 +190,8 @@ def league_table(start: str, end: str) -> list[dict]:
             if row["held_late"]:
                 s["late"] += 1
                 s["late_w"] += row["won"]
+            if row["trailed_late"] and row["won"]:
+                s["cb"] += 1
     return sorted(acc.values(), key=lambda r: -(r["late"] - r["late_w"]))
 
 
@@ -221,14 +240,31 @@ def main() -> None:
         print(f"{_fmt(r)}  [{tag}]")
         print(f"    {r['sequence']}")
 
+    cb, ll = len(res["comebacks"]), len(res["late_lost"])
+    print(f"\nCOMEBACK WINS, TRAILED FROM THE END OF THE 6TH ON ({cb}):")
+    for r in res["comebacks"]:
+        ninth = "  [still losing entering the 9th]" if r["after8"][0] < r["after8"][1] else ""
+        print(f"{_fmt(r)}  down {r['max_deficit_late']}{ninth}")
+    print(f"\nLEDGER: {cb} comeback wins, {ll} late-lead losses, net {cb - ll:+d}")
+
     if args.league:
         print("\n" + "=" * 74)
-        print(f"{'Team':<26}{'Led 7+ rec':<13}{'Losses':<9}{'Led/tied aft 6'}")
-        for r in league_table(args.start, args.end):
+        header = (
+            f"{'Team':<26}{'Comeback W':>11}{'Late-lead L':>13}{'Net':>6}{'Led/tied aft 6':>18}"
+        )
+        print(header)
+        table = sorted(
+            league_table(args.start, args.end), key=lambda r: -(r["cb"] - (r["late"] - r["late_w"]))
+        )
+        for r in table:
             losses = r["late"] - r["late_w"]
-            late_rec = f"{r['late_w']}-{losses}"
             lt_rec = f"{r['lt_w']}-{r['lt'] - r['lt_w']}"
-            print(f"{r['name']:<26}{late_rec:<13}{losses:<9}{lt_rec}")
+            print(f"{r['name']:<26}{r['cb']:>11}{losses:>13}{r['cb'] - losses:>+6}{lt_rec:>18}")
+        n = len(table)
+        print(
+            f"\nMLB average: {sum(r['cb'] for r in table) / n:.1f} comeback wins, "
+            f"{sum(r['late'] - r['late_w'] for r in table) / n:.1f} late-lead losses"
+        )
 
     if args.json_out:
         with open(args.json_out, "w", encoding="utf-8") as fh:
