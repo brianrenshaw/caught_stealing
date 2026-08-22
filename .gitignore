@@ -1,7 +1,8 @@
 .DS_Store
 __pycache__/
 *.pyc
-.claude/
+.claude/*
+!.claude/skills/
 CLAUDE.md
 docs/BACKTESTING_METHODOLOGY.md
 docs/AI_FEATURES.md
