@@ -31,7 +31,12 @@ Data traps, all hit before:
   starter when counting relief outings.
 - A half-inning with `runs: None` was never played; skip it, don't zero it.
 - Attribute inherited runners to the `responsiblePitcher`, not whoever was on
-  the mound.
+  the mound. When a claim rests on runs charged to a reliever, check
+  `inheritedRunners` too and say which it was.
+- The `rosterType=depthChart` roster endpoint **omits players**. It dropped
+  Romero (20 holds) and Svanson (7.27 ERA, worst in the pen) from a bullpen
+  comparison. Use `fullSeason`, or build the list from everyone who actually
+  appeared.
 
 ## 2. Write like a beat writer
 
@@ -56,6 +61,16 @@ Voice and vocabulary (memory files carry the full versions):
   holds. Homebrew frameworks (expected-wins deltas, margin matching, run
   decompositions) stay in the methodology doc as internal checks and never
   appear in published prose.
+- **Show the receipts.** Any claim a reader could reasonably doubt gets a table
+  under it with the game-by-game detail behind the aggregate: dates, opponents,
+  the line, the final. "Svanson has been charged with 20 ninth-inning runs" is
+  a number to argue with; the four-row table showing 15 of them across seven
+  recorded outs is evidence. Anticipate the obvious challenge and answer it in
+  the text (those 20 were not inherited runners, and the post now says so).
+  Aggregates alone read as assertion.
+- Give a player's **season line** the first time he carries an argument, so a
+  startling split has context: Svanson's 20 late runs land differently next to
+  a 7.27 ERA in 41 appearances.
 - Every score reads **Cardinals first**; state the convention once near the top.
 - Extra-inning finals carry `(10)` / `(11)` markers, everywhere a final appears.
 
