@@ -183,6 +183,25 @@ materially: charging by pitcher-on-mound gives O'Brien 22 ninth-inning runs and
 Svanson 15, while responsible-pitcher scoring reverses them to Svanson 20 and
 O'Brien 19. Use `responsiblePitcher`, which is what a box score does.
 
+## Publication vocabulary
+
+The margin matching, run decompositions, and expected-wins arithmetic in this
+document are **internal checks**. They stay here. Published prose uses the
+field's standard stats, each grounded to its home on first use: save conversion
+and blown saves (official), win probability added, and FanGraphs' shutdowns and
+meltdowns (an outing that moves the team's win odds by at least six percentage
+points either way), Bill James's Pythagorean expectation credited to
+Baseball-Reference, and plain records like "53-8 when leading after six" against
+the league rate.
+
+FanGraphs blocks direct scraping (403 on both pybaseball's legacy endpoint and
+their JSON leaderboard API), so SD/MD and WPA are computed from MLB's own
+win-probability feed at `/api/v1/game/{gamePk}/winProbability`. Two traps:
+`homeTeamWinProbabilityAdded` is in **percentage points**, so divide by 100
+always and unconditionally (a value-dependent guard silently treats small
+appearances as whole wins), and entries map to plays by `atBatIndex`, with the
+game's starting pitcher excluded when counting relief outings.
+
 ## Results, 2026 through August 22
 
 | Split | Record |
