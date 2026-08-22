@@ -91,7 +91,7 @@ The schedule returns 135 rows for the 2026 Cardinals through August 22, covering
 | Term | Definition |
 | --- | --- |
 | Led after 6 | Running score after the last half of the 6th favors the club |
-| Tied after 6 | Running score after the 6th is level |
+| Tied after 6 | Running score after the 6th is tied |
 | Surrendered the lead | Led after 6, then reached a half-inning at or behind |
 | Fell behind | Surrendered the lead and actually trailed, rather than only tying |
 | Held a lead in the 7th or later | Led after 6, **or** went ahead at any later half |
@@ -200,6 +200,14 @@ What it handles:
 
 Prose follows `Trust the Reader.md`: no em dashes, no corrective contrast, no
 false-transition paragraph openers, and none of the AI-tell vocabulary.
+
+Write baseball in baseball words. Say "tied", not "level" or "all square".
+Baseball has no clock, so nothing is ever "on the clock". Games are games rather
+than matches or fixtures, teams are teams or clubs rather than sides, the
+standings are not a table, and the playing surface is a field or a diamond
+rather than a pitch. The same rule is now built into the writer prompts in
+`scripts/cardinals_daily_report.py` and `scripts/mlb_daily_roundup.py`, so the
+automated reports are held to it too.
 
 ## Verifying a post before it ships
 
