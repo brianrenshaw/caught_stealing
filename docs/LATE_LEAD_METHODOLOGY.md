@@ -143,23 +143,52 @@ against a league mean of 10.5. Detroit leads with 19, Texas has 2.
 
 ## Publishing an Analysis post
 
-Longer pieces live in the Blot folder under `Posts/Analysis/`, alongside the
-`Posts/MLB/` roundups. The publishing conventions match the daily reports:
+Long-form pieces live in the Blot folder under `Posts/Analysis/`, alongside the
+`Posts/MLB/` roundups. `scripts/publish_analysis.py` does the mechanical work:
 
-- Blot metadata at the top (`Title`, `Date`, `Summary`, `Link`, `Tags`,
-  `Thumbnail`, `Comments`), a blank line, then the body. No YAML frontmatter and
-  no leading H1, since Blot takes the title from the metadata.
-- Player names go through `linkify_players()` from
-  `app.services.player_linking`, using the same `fantasy_baseball.db` map the
-  daily reports use, so names resolve to Baseball Savant. Names absent from the
-  players table stay as plain text.
+```bash
+uv run python -m scripts.publish_analysis \
+    --body draft.md \
+    --slug cardinals-late-leads \
+    --title "Even or Ahead After Six" \
+    --summary "One sentence for the gallery card and og:description." \
+    --stat "61-19"
+```
+
+The body file is prose only, with no metadata header and no leading H1, since Blot
+takes the title from the metadata block the script writes. Re-running with the
+same `--slug` and `--date` updates the post in place rather than creating a
+second one, because the `Link:` value is what Blot keys on.
+
+What it handles:
+
+- Player names go through `linkify_players()` against `fantasy_baseball.db`, so
+  they resolve to Baseball Savant. Names absent from the players table stay plain.
 - The OG banner comes from `generate_analysis_banner()` in
-  `app.services.og_banner`, which takes a title, an optional headline figure, and
-  an optional subtitle. It shares the daily banner's logo, palette, and
-  proportions. The filename must start with an underscore so Blot treats the PNG
-  as an asset of the post rather than publishing it as a standalone photo post,
-  and it is referenced both in the `Thumbnail` metadata and as the first inline
-  image.
+  `app.services.og_banner`, sharing the daily banner's logo, palette, and
+  proportions. The underscore-prefixed filename keeps Blot from publishing the
+  PNG as a standalone photo post, and it is referenced both in the `Thumbnail`
+  metadata and as the first inline image.
+- A copy is mirrored to `data/content/analysis/` so the post survives anything
+  that happens to the Dropbox folder. That directory is gitignored, matching the
+  daily reports, so the mirror is a local backup rather than version control.
 
-Prose follows `Trust the Reader.md`: no em dashes, no corrective contrast, and no
-false-transition paragraph openers.
+Prose follows `Trust the Reader.md`: no em dashes, no corrective contrast, no
+false-transition paragraph openers, and none of the AI-tell vocabulary.
+
+## Verifying a post before it ships
+
+Both published posts were fact-checked by independent agents that re-pulled the
+API and recomputed every figure from scratch, which caught seven wrong numbers in
+the late-lead post and five in the Stanek post. Two checks did most of the work:
+
+- **Reconcile to a season total.** The three after-six buckets must account for
+  every game and sum to the official W-L. A bucket total of 126 games instead of
+  130 is what exposed the postponed-game de-duplication bug.
+- **Recompute rate stats from raw innings.** Summing innings as decimals is the
+  single most likely arithmetic error, since `0.2` means two outs. Any monthly or
+  split ERA must reconcile to the official season line before it is published.
+
+Counts derived by eye from a printed table are the other repeat offender. Every
+"five of the eight" style claim should be produced by code, not by reading a
+column.
