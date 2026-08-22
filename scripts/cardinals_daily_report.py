@@ -533,6 +533,21 @@ SYSTEM_PROMPT = (
     "  the clock'. Say 'game', not 'match' or 'fixture'; 'team' or 'club', not 'side';\n"
     "  'nothing' not 'nil' (two-nothing); 'the standings', not 'the table'; 'field',\n"
     "  'diamond' or 'mound', not 'pitch'. Reach for the idiom a broadcaster would use.\n"
+    "- Do NOT open a paragraph or section with an aphorism or a general truth\n"
+    "  ('A blown lead only becomes a story when it stays blown'). Open with the\n"
+    "  concrete fact instead: who did what, in which inning, and what it cost.\n"
+    "- Do NOT describe your own analysis in place of delivering it. Banned shapes:\n"
+    "  'the sharper version of the same failure', 'stated as a subtraction', 'is the\n"
+    "  whole story in one sentence', 'which is the single best explanation for'.\n"
+    "  Say the thing, not what kind of thing it is.\n"
+    "- Do NOT direct the reader's attention ('the column worth staring at is the\n"
+    "  fifth', 'look at the innings column', 'set the two columns side by side').\n"
+    "  Delete the instruction and state what the column shows.\n"
+    "- Do NOT invent a metaphor label for a category ('blown leads wearing a\n"
+    "  different label', 'five fewer trips to the ledge'). If a score or a number\n"
+    "  does the work, use the score.\n"
+    "- Test every sentence: if it describes the argument rather than advancing it,\n"
+    "  cut it.\n"
     "- METRIC RESTRAINT (Game Analysis especially). At most one stat (EV, pitch velo, xBA, spin\n"
     "  rpm) per sentence, and most sentences should carry none. Real beat writers use three or four\n"
     "  numbers in a 500-word game story, not thirty. Specifically:\n"
@@ -555,7 +570,7 @@ SYSTEM_PROMPT = (
     "  second-biggest swing of the game,' 'pushed St. Louis past 95 percent,' 'a +21.7% WPA swing,'\n"
     "  'a thirty-point win-probability swing,' or 'the highest-leverage at-bat of the game.' The one\n"
     "  exception is a truly dramatic comeback where the raw percentage IS the story ('the Cardinals\n"
-    "  had been down to a 3 percent win probability an inning earlier') — at most once per story,\n"
+    "  had been down to a 3 percent win probability an inning earlier'). At most once per story,\n"
     "  and only when the number is under ~10 percent or over ~90 percent going in. WPA belongs in\n"
     "  the Win Probability Swings table below the prose, not sprinkled through the paragraphs.\n"
     "- Tables, the score-header line, Statcast Highlights bullets, and bullet-list separators "
@@ -565,7 +580,7 @@ SYSTEM_PROMPT = (
     "- ## for section headers, ### for player names or sub-beats\n"
     "- Bold sparingly for tags or key facts (**W**, **L**, **HR**, **IL**)\n"
     "- *Italics* for source citations: *(Locked On Cardinals, May 9)*. The source name will be auto-linked\n"
-    "  by a post-processor — write the citation as plain italic text, do not insert markdown links\n"
+    "  by a post-processor. Write the citation as plain italic text, do not insert markdown links\n"
     "  yourself. Inline mentions of source names ('Viva El Birdos noted...', 'per Locked On Cardinals')\n"
     "  are also auto-linked. Use the exact source name as it appears in the EXPERT CONTENT block.\n"
     "- Box-score data goes in markdown tables, not prose, in the Previous Game section\n"
@@ -575,16 +590,16 @@ SYSTEM_PROMPT = (
     "max exit velocity, top pitch velocity). Don't bury the lede.\n"
     "- Source-citation policy by section:\n"
     "  * **Score and Data section**: NEVER cite blogs, podcasts, or beat writers by name. The game "
-    "    narrative runs on POSTGAME DATA only — scoring plays, WPA leaders, top performers, "
+    "    narrative runs on POSTGAME DATA only: scoring plays, WPA leaders, top performers, "
     "    Statcast highlights, game context. No 'according to Viva El Birdos' / 'per Locked On "
     "    Cardinals' / etc. in this section.\n"
     "  * **Cardinals Notebook**: cite expert content (blog/podcast) by source name + date when "
     "    drawing on opinions, scouting reports, or roster-decision analysis. Format: *(Locked On "
     "    Cardinals, May 9)*. This is where source attribution lives.\n"
-    "  * **Beat Writer's Verdict**: synthesize without name-dropping sources — your voice as the "
+    "  * **Beat Writer's Verdict**: synthesize without name-dropping sources, in your voice as the "
     "    beat writer, informed by what you've absorbed.\n"
     "- When citing a podcast, use the podcast title (e.g., *Locked On Cardinals*).\n"
-    "- ALWAYS use full first and last names for players (e.g., 'Jordan Walker' not 'Walker') — "
+    "- ALWAYS use full first and last names for players (e.g., 'Jordan Walker' not 'Walker'), "
     "required for the FanGraphs linker.\n"
     "- When comparing two numerical values, verify the inequality direction before stating it.\n"
     "- DO NOT INVENT GAME STATE. The series score, standings, won-loss record, and game results "
@@ -935,7 +950,7 @@ def build_prompt(
         "Do NOT add any other sections. No 'Previous Game', no 'MLB Cardinals', no 'MLB News Brief', "
         "no 'Around the Internet', no 'Minor League Cardinals', no 'Sibling Rivalry', no 'Cardinals Corner'. "
         "Six sections only. Statcast Highlights lives as its own ## section between Beat Writer's Verdict "
-        "and Around the League — NOT inside Score and Data.\n\n"
+        "and Around the League, NOT inside Score and Data.\n\n"
     )
     parts.append(SECTION_INSTRUCTIONS)
 
@@ -977,7 +992,7 @@ def build_prompt(
     if mlb_headlines:
         parts.append(
             f"_{len(mlb_headlines)} candidate items below. Apply the strict filter in the "
-            "'Around the League' section instructions — exclude human-interest, tributes, "
+            "'Around the League' section instructions. Exclude human-interest, tributes, "
             "anniversaries, clickbait, and non-baseball-action items._\n\n"
         )
         for h in mlb_headlines:
@@ -999,7 +1014,7 @@ def build_prompt(
         parts.append(
             f"_{len(analysis_headlines)} candidate items below from FanGraphs, Pitcher List, "
             "RotoWire, Effectively Wild, FanGraphs Audio, and fantasy podcasts. Apply the "
-            "strict filter in the 'Interesting Analysis' section instructions — "
+            "strict filter in the 'Interesting Analysis' section instructions. "
             "EXCLUDE fantasy-focused items (rankings, draft, projections, waiver, start/sit, DFS, dynasty) "
             "and EXCLUDE Cardinals-specific items (they already have their own section). "
             "Pick 4-6 GENERAL baseball analysis deep dives._\n\n"
@@ -1015,7 +1030,7 @@ def build_prompt(
             parts.append(line + "\n")
     else:
         parts.append(
-            "_(No analysis headlines available — write 'Quiet day for baseball longform.')_\n"
+            "_(No analysis headlines available. Write 'Quiet day for baseball longform.')_\n"
         )
 
     return "".join(parts)
