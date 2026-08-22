@@ -217,3 +217,20 @@ the late-lead post and five in the Stanek post. Two checks did most of the work:
 Counts derived by eye from a printed table are the other repeat offender. Every
 "five of the eight" style claim should be produced by code, not by reading a
 column.
+
+`scripts/analysis/audit_post.py` mechanises the third category, the one a careful
+read does not catch:
+
+```bash
+uv run python -m scripts.analysis.audit_post data/content/analysis/*.md
+```
+
+It re-fetches the season and checks every dated table row for two things: that
+some real game matches a score in the row, and that extra-inning markers are
+present exactly where the game went past nine. It exits non-zero on any problem,
+so it can gate a publish.
+
+Rows are matched by score, never by date. Three dates in 2026 carry two Cardinals
+games (May 23, July 7, August 17), and a date-keyed lookup silently picks the
+wrong one. The throwaway version of this audit did precisely that and reported a
+correct row as broken.
