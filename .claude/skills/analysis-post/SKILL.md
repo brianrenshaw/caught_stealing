@@ -1,6 +1,6 @@
 ---
 name: analysis-post
-description: Write, verify, and publish a long-form Cardinals Analysis post to the Blot site (Posts/Analysis). Use when Brian asks for an analysis post, a statistical writeup, a deep-dive piece, or an update to an existing Analysis post. Enforces beat-writer prose, sabermetrics grounded to their source and explained in-text, code-derived numbers, adversarial verification, and the audit pass. Not for the automated daily reports.
+description: Write, verify, and publish a long-form Cardinals Analysis post to the Blot site (Posts/Analysis). Use when Brian asks for an analysis post, a statistical writeup, a deep-dive piece, or an update to an existing Analysis post. Numbers are computed in code and frozen into a facts brief, the prose is drafted by Fable 5 against that brief, and a provenance gate, adversarial verification, and an audit pass run before it ships. Not for the automated daily reports.
 ---
 
 # Analysis Post Workflow
@@ -46,8 +46,22 @@ Data traps, all hit before:
   comparison. Use `fullSeason`, or build the list from everyone who actually
   appeared.
 
-## 2. Write like a beat writer
+### Freeze the numbers into a facts brief
 
+The analysis stops here and the writing starts next, so everything the prose is
+allowed to say has to exist in one file first. Emit `<scratchpad>/facts.md` from
+the analysis script, never by hand: league baselines, the subject's season line,
+every split, every comparison table already formatted as markdown, the
+game-by-game rows, and the team context. Include figures you may not use. A
+number missing from the brief is a number the writer has to either omit or
+invent, and it will invent.
+
+Reconcile the brief to the official line before moving on. That check is what
+catches the innings-notation and postponed-game traps above.
+
+## 2. The prose rules
+
+These govern the writing and they are what you hand the writer in step 3.
 Voice and vocabulary (memory files carry the full versions):
 
 - **Trust the Reader** (`/Users/brianrenshaw/Projects/Trust the Reader.md`):
@@ -112,7 +126,47 @@ Voice and vocabulary (memory files carry the full versions):
 Body file is prose only: no metadata header, no leading H1 (Blot takes the
 title from the metadata the publisher writes).
 
-## 3. Publish
+## 3. Draft with Fable, then gate the numbers
+
+The analysis is yours and the sentences are Fable's. Spawn one subagent with
+`model: "fable"` and give it four things: the facts brief in full, every rule in
+step 2, the thesis and section order you want, and this contract stated plainly.
+
+> Every number in your draft must already appear in the brief. Do not compute,
+> derive, round, convert, or infer any number, including totals, percentages,
+> differences and rankings. If a sentence needs a figure the brief does not
+> have, write the sentence without it and list what you needed at the end.
+
+Give it the argument, not just the data. Which metrics settle the question is an
+analytical call and it stays with you; handing over a brief with no thesis gets
+a recitation of tables back.
+
+Then run the gate before anything else:
+
+```bash
+uv run python -m scripts.analysis.check_numbers <scratchpad>/draft.md <scratchpad>/facts.md
+```
+
+It reports every number in the draft that is absent from the brief, normalizing
+spelled-out numbers so "Twenty-nine runs" is checked against `29`. Non-zero exit
+means at least one figure was produced rather than received. Resolve each one:
+compute it, add it to the brief and rerun, or cut the sentence. Never wave one
+through because it looks right. A handful of false positives per run is the
+design working; on a finished 10KB post the gate typically flags one line.
+
+A brief that omits a ranking gets the claim left out rather than guessed: the
+first run came back refusing to say Stanek led the club in holds, because the
+brief listed the counts without stating who led. Put rankings and superlatives
+in the brief as claims, not as tables to be read off.
+
+Read the draft as an editor afterward. Fable writes the sentences, you own the
+argument, and a framing that misses the point is yours to fix. It keeps the
+vocabulary and comma rules and it still slips on the structural tells, so hunt
+those specifically. The tell it produces most is a sentence introducing a table
+by describing what the table does ("The table sets his season beside the rest of
+the bullpen"). Cut those; the table speaks.
+
+## 4. Publish
 
 ```bash
 uv run python -m scripts.publish_analysis \
@@ -126,10 +180,10 @@ the Link field). The publisher handles Savant player links, the OG banner, the
 Blot metadata header, and the mirror to `data/content/analysis/`. Keep slug,
 date, and banner stat stable across revisions of the same post.
 
-## 4. Verify — mandatory, not optional
+## 5. Verify — mandatory, not optional
 
-Launch at least one adversarial general-purpose agent that recomputes **every
-number** in the published post from the MLB Stats API with fresh code (no repo
+Launch at least one adversarial general-purpose agent, on a different model
+from the one that drafted it, that recomputes **every number** in the published post from the MLB Stats API with fresh code (no repo
 imports, no reading scratch data), armed with the trap list from step 1. The
 prompt must instruct it to assume errors exist, quote exact post text for each
 error, and show computed values. For claims that reversed once already
@@ -141,7 +195,7 @@ Apply fixes, republish, and re-run the agent on anything that changed
 materially. Track record so far: 10 errors in one rewrite, 5 in another, 3 in
 the FanGraphs-currency pass — the pass has never come back empty.
 
-## 5. Audit
+## 6. Audit
 
 ```bash
 uv run python -m scripts.analysis.audit_post data/content/analysis/<file>.md
@@ -150,7 +204,7 @@ uv run python -m scripts.analysis.audit_post data/content/analysis/<file>.md
 Non-zero exit blocks publishing. It catches wrong scores and missing or
 spurious extra-inning markers, matching rows by score, never by date.
 
-## 6. Close out
+## 7. Close out
 
 Confirm the post renders (Dropbox syncs to Blot), note anything left
 unverifiable, and if the piece changed a claim another Analysis post still
