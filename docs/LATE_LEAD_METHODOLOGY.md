@@ -86,6 +86,22 @@ league-wide pull, where every game is seen twice (once per club).
 The schedule returns 135 rows for the 2026 Cardinals through August 22, covering
 131 unique games: 130 played and one scheduled for that evening.
 
+### The cutoff trap
+
+That last sentence is the whole trap. A pull made on the morning of August 22
+covers games **through August 21**, and the first three published posts all said
+"through August 22" because the publication date got mistaken for the data
+cutoff. Write the span as "through the games of <date>" and reconcile it to the
+official W-L on that date: 130 games and 66-64 is August 21, while August 22
+is 131 and 66-65.
+
+Pin every fetch to that cutoff with an explicit `endDate`. Player and team lines
+support `stats=byDateRange&startDate=...&endDate=...`; the plain `stats=season`
+endpoint moves overnight, so a rerun the next day silently shifts the league
+totals and every FIP derived from them. The 2026 FIP constant computed on the
+morning of August 22 was 3.074 against 3.077 the day before, which is enough to
+flip a published FIP by a hundredth.
+
 ## Definitions
 
 | Term | Definition |
@@ -187,12 +203,28 @@ O'Brien 19. Use `responsiblePitcher`, which is what a box score does.
 
 The margin matching, run decompositions, and expected-wins arithmetic in this
 document are **internal checks**. They stay here. Published prose uses the
-field's standard stats, each grounded to its home on first use: save conversion
-and blown saves (official), win probability added, and FanGraphs' shutdowns and
-meltdowns (an outing that moves the team's win odds by at least six percentage
-points either way), Bill James's Pythagorean expectation credited to
-Baseball-Reference, and plain records like "53-8 when leading after six" against
-the league rate.
+field's own metrics, each grounded to its home on first use and explained in
+plain language before it does any work.
+
+The toolbox is anything a FanGraphs or Baseball-Reference player page prints:
+save conversion and blown saves (official), win probability added, FanGraphs'
+shutdowns and meltdowns (an outing that moves the team's win odds by at least
+six percentage points either way), leverage index and gmLI, FIP and xFIP, ERA+,
+OPS+ and wRC+, BABIP, LOB%, K%/BB%/K-BB%, inherited runners scored, Bill James's
+Pythagorean expectation credited to Baseball-Reference, and plain records like
+"53-8 when leading after six" against the league rate.
+
+Every metric carries a scale anchor so the reader can judge the number: ERA+ 100
+is average, leverage index 1.0 is an average moment and 1.5 the high-leverage
+line, and the league value belongs in the table beside the player's. The 2026
+league marks are ERA 4.16, FIP 4.16, BABIP .289, LOB% 72.4%, BB/9 3.43, HR/9
+1.17, K% 22.1, computed from all thirty clubs through the games of August 21.
+The FIP constant that sets league FIP equal to league ERA is 3.077.
+
+"How this was counted" carries the formula, the constant, and every place the
+published figure will differ: ERA+ computed here has no park adjustment, so
+Baseball-Reference's will differ; leverage index and win probability are MLB's
+play-by-play values and will not match FanGraphs to the decimal.
 
 FanGraphs blocks direct scraping (403 on both pybaseball's legacy endpoint and
 their JSON leaderboard API), so SD/MD and WPA are computed from MLB's own
@@ -202,7 +234,7 @@ always and unconditionally (a value-dependent guard silently treats small
 appearances as whole wins), and entries map to plays by `atBatIndex`, with the
 game's starting pitcher excluded when counting relief outings.
 
-## Results, 2026 through August 22
+## Results, 2026 through the games of August 21
 
 | Split | Record |
 | --- | --- |

@@ -1,6 +1,6 @@
 ---
 name: analysis-post
-description: Write, verify, and publish a long-form Cardinals Analysis post to the Blot site (Posts/Analysis). Use when Brian asks for an analysis post, a statistical writeup, a deep-dive piece, or an update to an existing Analysis post. Enforces beat-writer prose, standard sabermetric stats grounded to their source, code-derived numbers, adversarial verification, and the audit pass. Not for the automated daily reports.
+description: Write, verify, and publish a long-form Cardinals Analysis post to the Blot site (Posts/Analysis). Use when Brian asks for an analysis post, a statistical writeup, a deep-dive piece, or an update to an existing Analysis post. Enforces beat-writer prose, sabermetrics grounded to their source and explained in-text, code-derived numbers, adversarial verification, and the audit pass. Not for the automated daily reports.
 ---
 
 # Analysis Post Workflow
@@ -33,6 +33,14 @@ Data traps, all hit before:
 - Attribute inherited runners to the `responsiblePitcher`, not whoever was on
   the mound. When a claim rests on runs charged to a reliever, check
   `inheritedRunners` too and say which it was.
+- The cutoff is the last date with **completed** games, not the date on the
+  post. Publishing on the 22nd off games through the 21st and writing "through
+  August 22" is wrong. Write the span as "through the games of <date>" and
+  reconcile it to the official W-L on that date.
+- Pin every fetch to that cutoff with an explicit `endDate` (`stats=byDateRange`
+  for players and teams). The plain `stats=season` endpoint moves overnight, so
+  a rerun the next day quietly changes the league constant and every FIP
+  derived from it.
 - The `rosterType=depthChart` roster endpoint **omits players**. It dropped
   Romero (20 holds) and Svanson (7.27 ERA, worst in the pen) from a bullpen
   comparison. Use `fullSeason`, or build the list from everyone who actually
@@ -52,15 +60,42 @@ Voice and vocabulary (memory files carry the full versions):
   cut it.
 - **Baseball vocabulary**: tied not level, game not match, team not side,
   nothing not nil, standings not table; baseball has no clock.
-- **Standard stats only, grounded to their source by name**: "Bill James's
-  Pythagorean expectation, the version Baseball-Reference prints", "FanGraphs
-  tracks every relief outing as a shutdown or a meltdown...". The toolbox:
-  records when leading after N vs league rate, save conversion, blown saves,
-  WPA, shutdowns/meltdowns (±0.06 WPA; FanGraphs blocks scraping, compute from
-  MLB's winProbability feed), inherited runners scored, run differential,
-  holds. Homebrew frameworks (expected-wins deltas, margin matching, run
-  decompositions) stay in the methodology doc as internal checks and never
-  appear in published prose.
+- **Sabermetrics are welcome, homebrew is not.** Anything FanGraphs or
+  Baseball-Reference prints on a player page is fair game and makes the
+  analysis better: FIP, xFIP, ERA+, OPS+, wRC+, BABIP, LOB%, K%/BB%/K-BB%,
+  WPA, shutdowns and meltdowns (±0.06 WPA), leverage index and gmLI, save
+  conversion, blown saves, holds, inherited runners scored, run differential,
+  records when leading after N vs the league rate, Bill James's Pythagorean
+  expectation. Ground each to its source by name the first time it carries
+  weight: "the version Baseball-Reference prints on its standings pages",
+  "FanGraphs tracks every relief outing as a shutdown or a meltdown".
+  FanGraphs blocks scraping, so compute from MLB's own feeds. Invented
+  frameworks (expected-wins deltas, margin matching, run decompositions) stay
+  in the methodology doc as internal checks and never reach published prose.
+- **Explain the metric in the text and anchor the scale.** One plain sentence
+  on what it measures, then what average looks like, before the number does any
+  work. "FIP, fielding independent pitching, estimates a pitcher's ERA using
+  only the outcomes that need no help from his defense: strikeouts, walks, hit
+  batsmen and home runs. A constant sets the league's FIP equal to the league's
+  ERA, so the two read on the same scale." Put the league value in the table
+  beside the player's so 5.02 against 4.16 needs no arithmetic. Anchors for
+  2026: ERA+ 100, LI 1.0 with 1.5 the high-leverage line, league ERA 4.16,
+  league FIP 4.16, league BABIP .289, league LOB% 72.4%, league BB/9 3.43,
+  league HR/9 1.17, league K% 22.1. A metric with no anchor is a number the
+  reader cannot judge. Every post explains its own metrics; a reader arriving
+  from a search never saw the sibling post.
+- **Publish the formula and the caveat.** "How this was counted" carries the
+  exact formula, the constant computed from that season's league totals, and
+  every place the figure will differ from the published one: ERA+ here has no
+  park adjustment, so Baseball-Reference's will differ; leverage index and win
+  probability are MLB's play-by-play values and will not match FanGraphs to the
+  decimal. A reader who tries to reconcile a number and cannot is a reader who
+  stops trusting the post.
+- **Let a metric settle an argument, not decorate one.** ERA against FIP with
+  BABIP and LOB% beside them answers whether a season was luck or pitching.
+  gmLI answers how a manager actually uses a reliever. WPA with shutdowns and
+  meltdowns answers what the outings cost. Pick the two or three that decide
+  the question the post is asking and leave the rest of the leaderboard alone.
 - **Show the receipts.** Any claim a reader could reasonably doubt gets a table
   under it with the game-by-game detail behind the aggregate: dates, opponents,
   the line, the final. "Svanson has been charged with 20 ninth-inning runs" is
