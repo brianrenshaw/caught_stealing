@@ -55,7 +55,7 @@ Body:
 
 ### Blot post
 
-Path: `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/MLB/{YYYY-MM-DD}-mlb-roundup.md`
+Path: `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/MLB/{YYYY-MM-DD}-mlb-roundup.md`
 
 Blot frontmatter (the key:value form, not YAML):
 
@@ -130,8 +130,8 @@ Full regeneration wastes tokens rewriting summaries that already passed, and the
 | `{date}_mlb-roundup.md` | `data/content/analysis/` | Local archive of the day's roundup (post-factcheck-pass version) |
 | `factcheck_failed/{date}_mlb-roundup.md` | `data/content/analysis/factcheck_failed/` | Quarantined draft (only present when fact-check loop exhausted) |
 | `factcheck_failed/{date}_mlb-roundup.factcheck.json` | `data/content/analysis/factcheck_failed/` | Issue list for a quarantined draft |
-| `{date}-mlb-roundup.md` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/MLB/` | The live Blot post (tagged `MLB` via the subfolder) |
-| `_{date}-mlb-roundup.png` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/MLB/` | Per-post OG banner (sibling of the .md; underscore prefix keeps Blot from publishing it as a standalone photo post) |
+| `{date}-mlb-roundup.md` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/MLB/` | The live Blot post (tagged `MLB` via the subfolder) |
+| `_{date}-mlb-roundup.png` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/MLB/` | Per-post OG banner (sibling of the .md; underscore prefix keeps Blot from publishing it as a standalone photo post) |
 
 ## How to Run Operations
 

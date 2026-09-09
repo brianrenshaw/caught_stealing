@@ -46,7 +46,7 @@ ANALYSIS_DIR = CONTENT_DIR / "analysis"
 FACTCHECK_FAILED_DIR = ANALYSIS_DIR / "factcheck_failed"
 BLOT_POSTS_DIR = Path(
     "/Users/brianrenshaw/Library/CloudStorage/"
-    "Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts"
+    "Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts"
 )
 BLOT_MLB_DIR = BLOT_POSTS_DIR / "MLB"
 DB_PATH = PROJECT_ROOT / "fantasy_baseball.db"

@@ -119,7 +119,7 @@ ANALYSIS_FEEDS: list[tuple[str, str]] = [
 # Blot.im Dropbox sync folder. Posts dropped here publish via Blot's Dropbox watcher.
 BLOT_POSTS_DIR = Path(
     "/Users/brianrenshaw/Library/CloudStorage/"
-    "Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts"
+    "Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts"
 )
 
 logging.basicConfig(
@@ -1163,7 +1163,7 @@ def _publish_to_blot(
     player_links: dict[str, str],
     postgame: dict | None = None,
 ) -> Path | None:
-    """Drop a Blot-formatted markdown post into the Dropbox/Blot/Posts folder.
+    """Drop a Blot-formatted markdown post into the Dropbox/Blot/Lankford Legends/Posts folder.
 
     Blot uses its own metadata format (key: value at top, blank line, body) — not
     YAML. The body markdown is the linkified report content, minus the YAML

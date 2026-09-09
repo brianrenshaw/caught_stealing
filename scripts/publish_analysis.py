@@ -37,7 +37,7 @@ DB_PATH = PROJECT_ROOT / "fantasy_baseball.db"
 MIRROR_DIR = PROJECT_ROOT / "data" / "content" / "analysis"
 BLOT_ANALYSIS_DIR = Path(
     "/Users/brianrenshaw/Library/CloudStorage/"
-    "Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/Analysis"
+    "Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/Analysis"
 )
 
 

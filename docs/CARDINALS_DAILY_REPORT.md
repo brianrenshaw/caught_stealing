@@ -12,7 +12,7 @@ This document covers the full pipeline: code layout, sources, sections, output d
 |---|---|---|
 | Cardinals report MD generated | 3 AM daily (launchd) | `data/content/analysis/{date}_cardinals-daily.md` |
 | Cardinals-themed PDF rendered | 3 AM, after MD | `data/content/analysis/{date}_cardinals-daily.pdf` |
-| PDF synced to mobile | 3 AM, after render | `~/Library/CloudStorage/.../Apps/Blot/Posts/` (via Dropbox) **and** `~/Library/Mobile Documents/.../Documents/Fantasy Baseball Analysis/` (Readdle / iCloud) |
+| PDF synced to mobile | 3 AM, after render | `~/Library/CloudStorage/.../Apps/Blot/Lankford Legends/Posts/` (via Dropbox) **and** `~/Library/Mobile Documents/.../Documents/Fantasy Baseball Analysis/` (Readdle / iCloud) |
 | MD uploaded to web app | 3 AM, after Blot publish | Fly volume at `/data/content/analysis/` |
 | Verifier checks artifacts | 4 AM daily (launchd) | `data/content/logs/verify_problems.log` + macOS notification on failure |
 | Blot publishes to blog | Whenever Dropbox syncs | `https://briandrenshaw.blot.im/cardinals-daily-{date}` |
@@ -35,7 +35,7 @@ The 3 AM run is `scripts/daily_content_ingest.sh`, which executes these steps in
 8. **Sync PDFs to Readdle** — copies both PDFs into the Readdle iCloud folder for mobile reading
 9. **Upload MDs to Fly** — pushes all generated markdowns to the Fly volume for the web app
 
-The Blot publish happens inside step 6 (the Cardinals script writes to the Dropbox/Blot/Posts folder directly).
+The Blot publish happens inside step 6 (the Cardinals script writes to the Dropbox/Blot/Lankford Legends/Posts folder directly).
 
 ---
 
@@ -178,7 +178,7 @@ Copy of the PDF synced to `~/Library/Mobile Documents/3L68KQB4HG~com~readdle~Com
 The MD is uploaded to `/data/content/analysis/{date}_cardinals-daily.md` on the Fly volume via `flyctl ssh sftp`. The web app's Intel tab renders it.
 
 ### Blot blog
-A separate Blot-formatted MD is written to `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/{date}-cardinals-daily.md`. Blot's Dropbox watcher picks it up and publishes to `https://briandrenshaw.blot.im/cardinals-daily-{date}`.
+A separate Blot-formatted MD is written to `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/{date}-cardinals-daily.md`. Blot's Dropbox watcher picks it up and publishes to `https://briandrenshaw.blot.im/cardinals-daily-{date}`.
 
 **Blot post format differences vs. the local MD**:
 - Frontmatter: Blot uses its own key:value syntax (`Title:`, `Date:`, `Summary:`, `Link:`) instead of YAML.

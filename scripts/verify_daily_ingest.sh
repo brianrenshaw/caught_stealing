@@ -92,7 +92,7 @@ fi
 # where the report generated locally but the Blot publisher silently skipped
 # (e.g., Dropbox app paused, folder unmounted, transient write error). FAIL-level
 # this one because publishing to the blog is the user-facing deliverable.
-BLOT_POST="$HOME/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/${TODAY}-cardinals-daily.md"
+BLOT_POST="$HOME/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/${TODAY}-cardinals-daily.md"
 if [ -f "$BLOT_POST" ]; then
     check "Blot post published" 1 ""
 elif [ ! -f "$CARDINALS_MD" ]; then
@@ -105,7 +105,7 @@ fi
 # Hard check: MLB roundup local + Blot artifacts. Also escalated from soft WARN
 # to hard FAIL after the July 3-8 outage.
 ROUNDUP_MD="$ANALYSIS_DIR/${TODAY}_mlb-roundup.md"
-ROUNDUP_BLOT="$HOME/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/MLB/${TODAY}-mlb-roundup.md"
+ROUNDUP_BLOT="$HOME/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/MLB/${TODAY}-mlb-roundup.md"
 if [ -f "$ROUNDUP_MD" ]; then
     check "MLB roundup local MD present" 1 ""
     if [ -f "$ROUNDUP_BLOT" ]; then

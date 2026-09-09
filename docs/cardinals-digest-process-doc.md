@@ -107,7 +107,7 @@ Plus a `## Sources Analyzed` footer listing every Cardinals blog/podcast item th
 
 ### Blot post
 
-Path: `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/{YYYY-MM-DD}-cardinals-daily.md`
+Path: `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/{YYYY-MM-DD}-cardinals-daily.md`
 
 Blot watches this Dropbox folder. The post is live within seconds of being written. The Blot post is the same body as the local MD but with a different header (Blot uses `key: value` metadata, not YAML):
 
@@ -132,17 +132,17 @@ The MLB Daily Roundup runs the same pattern in parallel via `app/services/mlb_og
 
 ### Site-wide assets (homepage + About page)
 
-Sharing the homepage URL (`lankfordlegends.co`) on iMessage / social uses a separate **static** OG card rather than a per-post banner. The card lives at `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/_Files/site-card.png` and is served at `/_Files/site-card.png` by Blot. `cardinals-blot-header.html` (the `<head>` metadata block) wires it into `og:image` + `twitter:image` for any non-entry page (homepage, archives, tag pages, About).
+Sharing the homepage URL (`lankfordlegends.co`) on iMessage / social uses a separate **static** OG card rather than a per-post banner. The card lives at `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/_Files/site-card.png` and is served at `/_Files/site-card.png` by Blot. `cardinals-blot-header.html` (the `<head>` metadata block) wires it into `og:image` + `twitter:image` for any non-entry page (homepage, archives, tag pages, About).
 
 Service: `app/services/site_card_banner.py`. Regenerate + redeploy with:
 
 ```python
 from pathlib import Path
 from app.services.site_card_banner import generate_site_card
-generate_site_card(Path("/Users/brianrenshaw/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/_Files/site-card.png"))
+generate_site_card(Path("/Users/brianrenshaw/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/_Files/site-card.png"))
 ```
 
-The About page lives at `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Pages/about.md` — edited content, not template code, so it's not tracked in this repo. Public URL: `/about`. Keep it short (≤200 words); past iterations of this doc lived there and the user (correctly) flagged it as too detailed for public consumption.
+The About page lives at `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Pages/about.md` — edited content, not template code, so it's not tracked in this repo. Public URL: `/about`. Keep it short (≤200 words); past iterations of this doc lived there and the user (correctly) flagged it as too detailed for public consumption.
 
 The homepage adds a static intro tagline above the post list (the `<p class="site-intro">` block in `cardinals-blot-entries.html`). Blot's `head.html` partial (`docs/cardinals-blot-head.html` in this repo) renders "Lankford Legends" as a clickable home link at the top of every page plus a small Archives / About / RSS nav.
 
@@ -354,8 +354,8 @@ A copy of each plist also lives at `/Users/brianrenshaw/Projects/` for editing c
 | `{date}_cardinals-daily.md` | `data/content/analysis/` | Local archive of the day's digest (post-factcheck-pass version) |
 | `factcheck_failed/{date}_cardinals-daily.md` | `data/content/analysis/factcheck_failed/` | Quarantined draft (only present when fact-check failed twice) |
 | `factcheck_failed/{date}_cardinals-daily.factcheck.json` | `data/content/analysis/factcheck_failed/` | Issue list for a quarantined draft |
-| `{date}-cardinals-daily.md` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/` | The live Blot post |
-| `{date}-cardinals-daily.png` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Posts/` | Per-post OG banner (sibling of the .md; embedded as the first inline image) |
+| `{date}-cardinals-daily.md` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/` | The live Blot post |
+| `{date}-cardinals-daily.png` | `~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/Posts/` | Per-post OG banner (sibling of the .md; embedded as the first inline image) |
 
 ### Documentation
 
@@ -405,7 +405,7 @@ fantasy_baseball_br/
     ├── cardinals-blot-entries.html
     └── cardinals-blot-archives.html
 
-~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/
+~/Library/CloudStorage/Dropbox-Brianrenshawmedia/Brian Renshaw/Apps/Blot/Lankford Legends/
 └── Posts/
     └── {date}-cardinals-daily.md        # Live Blot post (one per day)
 
@@ -588,7 +588,7 @@ Order matters. Skipping a step here will silently fail later in unhelpful ways.
 * **Node.js** (for `md2pdf`, used by the fantasy report. Not Cardinals but the shared ingest script imports it.)
 * **Claude Code CLI** bundled with the VSCode extension at `~/.vscode/extensions/anthropic.claude-code-*-darwin-arm64/resources/native-binary/claude`. The runner auto-locates this.
 * **Anthropic Max 20x subscription** signed in via the VSCode extension. The `claude -p` invocations draw from this quota, not the metered API. (The `ANTHROPIC_API_KEY` env var is explicitly scrubbed by `_invoke_claude_cli` to force the subscription path.)
-* **Dropbox** installed and signed into the account that owns the Blot blog. The `Apps/Blot/Posts/` folder must exist under your Dropbox root.
+* **Dropbox** installed and signed into the account that owns the Blot blog. The `Apps/Blot/Lankford Legends/Posts/` folder must exist under your Dropbox root.
 * **Blot.im account** with a Dropbox-linked blog and a custom domain configured.
 * **MacWhisper** (for podcast transcripts. Shared with the fantasy pipeline.) Install the command-line tool via MacWhisper → Settings → Advanced → Install Command-Line Tool. The `podcast_transcriber.py` script invokes `mw transcribe` directly; no GUI watch folder is required.
 
@@ -635,7 +635,7 @@ Order matters. Skipping a step here will silently fail later in unhelpful ways.
 
    Watch the log output. You're looking for `Fact-check PASSED` and `Published to Blot: ...`. If you see `quarantined`, the fact-checker rejected the draft. Inspect `data/content/analysis/factcheck_failed/{date}_cardinals-daily.factcheck.json` for the issues.
 
-8. **Verify the Blot post landed.** Open Dropbox `Apps/Blot/Posts/` and confirm the file exists. Wait 30 seconds, then visit your Blot blog homepage. The new post should appear.
+8. **Verify the Blot post landed.** Open Dropbox `Apps/Blot/Lankford Legends/Posts/` and confirm the file exists. Wait 30 seconds, then visit your Blot blog homepage. The new post should appear.
 
 9. **Install the LaunchAgents.**
 
