@@ -25,6 +25,7 @@ dependencies = [
     "feedparser>=6.0.12",
     "watchdog>=6.0.0",
     "tzdata>=2025.3",
+    "podcast-core",
 ]
 
 [tool.ruff]
@@ -37,6 +38,9 @@ select = ["E", "F", "I", "N", "W"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.uv.sources]
+podcast-core = { path = "../podcast_core", editable = true }
 
 [dependency-groups]
 dev = [

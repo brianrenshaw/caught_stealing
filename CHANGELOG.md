@@ -8,6 +8,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — 2026-09-10: shared transcription core, one nightly job
+
+- **Transcription now comes from `podcast_core`** (`~/Projects/podcast_core`),
+  an editable path dependency shared with `~/Projects/leadership-summaries`.
+  Both projects drove the same single-threaded MacWhisper app from separate,
+  drifting copies of the same code. `scripts/podcast_transcriber.py` keeps its
+  feeds, manifest, and markdown conventions; only the MacWhisper layer moved.
+- **Inherited three fixes** this project never had:
+  - Container sniffing. Some feeds serve M4A under a `.mp3` name, which made
+    `mw transcribe` fail; MacWhisper is now handed a correctly-named hard link.
+  - A browser `User-Agent` on feed and audio fetches. Some CDNs reject requests
+    without one.
+  - Segment timings, via `mw transcribe --format json`.
+- **Timestamped transcripts added**, written to `data/content/timestamped/` as
+  `YYYY-MM-DD — Title.md` with an `[HH:MM:SS]` marker per segment. These come
+  from the same transcription pass, so they cost no extra time.
+- **Scheduling merged.** `com.fantasybaseball.content-ingest` (3 AM) was
+  unloaded and archived to `~/Projects/podcast_core/retired/`. The ingest now
+  runs as stage one of `com.brianrenshaw.podcast-daily` at 1:00 AM, ahead of the
+  leadership digest, so the two never compete for MacWhisper. A stage failure is
+  logged without stopping the other stage. The 4 AM `verify-ingest` agent is
+  unchanged and still runs after this.
+
 ---
 
 ## [1.1.0] — 2026-03-25

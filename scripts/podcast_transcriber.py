@@ -34,14 +34,19 @@ import argparse
 import json
 import logging
 import re
-import shutil
-import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import feedparser
 import httpx
 from dotenv import load_dotenv
+from podcast_core import mw, net
+from podcast_core.transcript_format import (
+    build_timestamped_markdown,
+    filename_for,
+    hms,
+    overcast_url,
+)
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -51,6 +56,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PENDING_DIR = PROJECT_ROOT / "data" / "content" / "audio" / "pending"
 TRANSCRIPT_DIR = PROJECT_ROOT / "data" / "content" / "transcripts"
 MANIFEST_PATH = PROJECT_ROOT / "data" / "content" / "manifest.json"
+TIMESTAMPED_DIR = PROJECT_ROOT / "data" / "content" / "timestamped"
 
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -158,57 +164,65 @@ def save_manifest(manifest: dict) -> None:
 # MacWhisper
 # ---------------------------------------------------------------------------
 
-MACWHISPER_BUNDLE_ID = "com.goodsnooze.MacWhisper"
-MW_CLI = shutil.which("mw") or "/usr/local/bin/mw"
+# MacWhisper lives in the shared `podcast_core` package: the leadership-summaries
+# pipeline drives the same single-threaded MacWhisper app, and the two copies of
+# this code had drifted — only that one had container sniffing and segment
+# timings. Names are re-exported so the rest of this module is unchanged.
+MACWHISPER_BUNDLE_ID = mw.MACWHISPER_BUNDLE_ID
+MW_CLI = mw.MW_CLI
+ensure_macwhisper_running = mw.ensure_macwhisper_running
+detect_audio_ext = mw.detect_audio_ext
 
 
-def ensure_macwhisper_running() -> None:
-    """Open MacWhisper if it's not already running. The `mw` CLI talks to the app."""
+def transcribe_audio(audio_path: Path) -> tuple[str | None, list[tuple[float, str]] | None]:
+    """Transcribe one episode, returning (prose, segments). See `podcast_core.mw`."""
+    return mw.transcribe(audio_path, TRANSCRIBE_TIMEOUT)
+
+
+def write_timestamped_transcript(
+    stem: str,
+    segments: list[tuple[float, str]],
+    metadata: dict,
+) -> Path | None:
+    """Write the timestamped twin of a transcript, from the same MacWhisper pass.
+
+    Costs nothing extra: `mw transcribe --format json` already returned the
+    timings. Baseball feeds carry no iTunes id, so the Overcast line is omitted
+    and the episode link is used instead.
+    """
+    title = metadata.get("title") or stem
+    source = metadata.get("source", "")
+    date_short = (metadata.get("date") or "")[:10]
+    itunes_id = (PODCAST_FEEDS.get(source, {}) or {}).get("itunes_id", "")
+
+    duration = metadata.get("duration", "")
     try:
-        result = subprocess.run(
-            ["pgrep", "-f", "MacWhisper"],
-            capture_output=True,
-        )
-        if result.returncode != 0:
-            log.info("Opening MacWhisper...")
-            subprocess.run(
-                ["open", "-b", MACWHISPER_BUNDLE_ID],
-                check=True,
-            )
-            # Give the app a few seconds to fully start before the first CLI call
-            import time
+        duration_hms = hms(int(float(duration)))
+    except (TypeError, ValueError):
+        # Some feeds already publish "H:MM:SS"; pass those through untouched.
+        duration_hms = str(duration or "")
 
-            time.sleep(5)
-        else:
-            log.info("MacWhisper is already running.")
-    except Exception as e:
-        log.warning("Could not launch MacWhisper: %s", e)
-
-
-def transcribe_audio(audio_path: Path) -> str | None:
-    """Run `mw transcribe` on an audio file. Returns the transcript text or None on failure."""
-    if not Path(MW_CLI).exists():
-        log.error(
-            "    `mw` CLI not found at %s. Install via MacWhisper → Settings → Advanced.",
-            MW_CLI,
-        )
-        return None
+    payload = {
+        "title": title,
+        "source_name": metadata.get("source_name") or source,
+        "url": metadata.get("url", ""),
+        "overcast": overcast_url(itunes_id),
+        "date_short": date_short,
+        "duration_hms": duration_hms,
+        # MacWhisper's JSON reports no detected language, so this stays blank
+        # rather than asserting one the transcriber never actually reported.
+        "language": "",
+    }
 
     try:
-        result = subprocess.run(
-            [MW_CLI, "transcribe", str(audio_path)],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=TRANSCRIBE_TIMEOUT,
-        )
-        return result.stdout.strip()
-    except subprocess.TimeoutExpired:
-        log.error("    mw transcribe timed out after %ds: %s", TRANSCRIBE_TIMEOUT, audio_path.name)
-        return None
-    except subprocess.CalledProcessError as e:
-        stderr = (e.stderr or "")[:500]
-        log.error("    mw transcribe failed (exit %d): %s", e.returncode, stderr)
+        TIMESTAMPED_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = TIMESTAMPED_DIR / filename_for(date_short, title)
+        content = build_timestamped_markdown(segments, payload, mw.active_model())
+        out_path.write_text(content, encoding="utf-8")
+        return out_path
+    except OSError as e:
+        # A timestamped-file failure must never cost us the transcript itself.
+        log.warning("    Could not write timestamped transcript for %s: %s", stem, e)
         return None
 
 
@@ -281,7 +295,9 @@ def download_episode(
     log.info("    URL: %s", audio_url[:100])
 
     try:
-        with httpx.Client(timeout=REQUEST_TIMEOUT, follow_redirects=True) as client:
+        with httpx.Client(
+            timeout=REQUEST_TIMEOUT, follow_redirects=True, headers=net.FEED_FETCH_HEADERS
+        ) as client:
             with client.stream("GET", audio_url) as resp:
                 resp.raise_for_status()
 
@@ -371,7 +387,7 @@ def transcribe_pending(keep_audio: bool = False) -> int:
             continue
 
         log.info("  Transcribing: %s", stem)
-        transcript_text = transcribe_audio(audio_path)
+        transcript_text, segments = transcribe_audio(audio_path)
         if not transcript_text:
             log.warning("    Skipping (empty or failed). Audio kept for retry.")
             continue
@@ -379,6 +395,9 @@ def transcribe_pending(keep_audio: bool = False) -> int:
         content = build_markdown(stem, transcript_text, metadata)
         md_path = TRANSCRIPT_DIR / md_filename
         md_path.write_text(content, encoding="utf-8")
+
+        if segments:
+            write_timestamped_transcript(stem, segments, metadata)
 
         word_count = len(transcript_text.split())
         manifest["transcripts"][md_filename] = {
@@ -432,7 +451,9 @@ def download_new_episodes(
         feed_config = PODCAST_FEEDS[feed_key]
         log.info("Fetching feed: %s", feed_config["name"])
         try:
-            with httpx.Client(timeout=REQUEST_TIMEOUT, follow_redirects=True) as client:
+            with httpx.Client(
+            timeout=REQUEST_TIMEOUT, follow_redirects=True, headers=net.FEED_FETCH_HEADERS
+        ) as client:
                 resp = client.get(feed_config["url"])
                 resp.raise_for_status()
             feed = feedparser.parse(resp.text)
