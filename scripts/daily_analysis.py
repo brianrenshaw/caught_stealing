@@ -50,21 +50,73 @@ DB_PATH = PROJECT_ROOT / "fantasy_baseball.db"
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-MODEL = "claude-fable-5"
+MODEL = "claude-opus-5"
+
+# Each model draws on its own credit pool. When one runs dry, `claude -p` exits
+# 1 with a "You've reached your ... limit" payload and nothing publishes, so
+# every CLI call retries down this chain.
+# Comma-separated; set CLAUDE_FALLBACK_MODELS="" to disable the fallback.
+FALLBACK_MODELS = [
+    m.strip()
+    for m in os.getenv("CLAUDE_FALLBACK_MODELS", "claude-sonnet-5").split(",")
+    if m.strip()
+]
+
+# The model that actually wrote the most recent CLI response — stamped into
+# report frontmatter so a fallback run is not filed under the primary model.
+LAST_MODEL_USED = MODEL
+
 USE_CLAUDE_CLI = os.getenv("DAILY_ANALYSIS_USE_CLI", "1") == "1"
 SEASON = date.today().year if date.today().month >= 3 else date.today().year - 1
 
 
-def _invoke_claude_cli(
+class ModelUnavailableError(RuntimeError):
+    """The requested model has no subscription capacity left.
+
+    Distinct from a transient rate limit: retrying the same model cannot
+    succeed, and only a different model will.
+    """
+
+
+# The CLI reports an exhausted per-model credit pool as a 429 whose result text
+# names the model. An overloaded upstream or a plain rate limit is also a 429
+# but is retryable on the same model, so match the wording, not the status.
+_QUOTA_MARKERS = (
+    "reached your",  # "You've reached your Opus 5 limit."
+    "usage limit",
+    "out of credits",
+    "manage usage credits",
+    "upgrade to continue",
+)
+
+
+def _is_quota_exhausted(message: str) -> bool:
+    """True when the CLI error means this model is out of credits."""
+    low = message.lower()
+    if "limit" not in low and "credit" not in low:
+        return False
+    return any(marker in low for marker in _QUOTA_MARKERS)
+
+
+def _model_usage(payload: dict, model: str) -> dict:
+    """Pull the usage block for `model`, tolerating dated model keys."""
+    usage_by_model = payload.get("modelUsage", {}) or {}
+    if model in usage_by_model:
+        return usage_by_model[model]
+    for key, usage in usage_by_model.items():
+        if key.startswith(model) or usage.get("canonicalModel") == model:
+            return usage
+    return {}
+
+
+def _run_claude_cli(
     model: str, system_prompt: str, user_message: str, timeout_s: int = 1800
 ) -> tuple[str, int, int, str]:
-    """Invoke `claude -p` headlessly via the bundled Claude Code binary.
+    """One `claude -p` attempt against a single model.
 
-    Draws from the Max subscription quota (OAuth via keychain), not metered
-    API spend. The user message is piped via stdin to skip argv length limits;
-    we run from /tmp so no CLAUDE.md / project memory is auto-discovered.
-
-    Returns (text, input_tokens, output_tokens, stop_reason). Raises on failure.
+    Raises ModelUnavailableError when that model is out of credits, RuntimeError on
+    any other failure. Callers should use _invoke_claude_cli, which adds the
+    fallback chain.
     """
     import json as _json
     import subprocess
@@ -109,14 +161,24 @@ def _invoke_claude_cli(
         env=env,
         cwd="/tmp",
     )
-    if proc.returncode != 0:
-        raise RuntimeError(f"claude -p exited {proc.returncode}: {proc.stderr[:500]}")
-    payload = _json.loads(proc.stdout)
-    if payload.get("is_error"):
-        raise RuntimeError(f"claude -p reported error: {str(payload.get('result', ''))[:500]}")
+    # A credit-exhausted run exits 1 with an empty stderr and puts the real
+    # message in the stdout JSON, so parse stdout before trusting the exit code.
+    try:
+        payload = _json.loads(proc.stdout)
+    except ValueError:
+        payload = {}
+
+    detail = str(payload.get("result", "")) or proc.stderr[:500]
+    if payload.get("is_error") or proc.returncode != 0:
+        if _is_quota_exhausted(detail):
+            raise ModelUnavailableError(f"{cli_model} is out of credits: {detail[:300]}")
+        raise RuntimeError(f"claude -p exited {proc.returncode}: {detail[:500]}")
+
+    if "result" not in payload:
+        raise RuntimeError(f"claude -p returned no result payload: {proc.stdout[:300]}")
 
     text = payload["result"]
-    usage = payload.get("modelUsage", {}).get(cli_model, {})
+    usage = _model_usage(payload, cli_model)
     input_tokens = (
         usage.get("inputTokens", 0)
         + usage.get("cacheCreationInputTokens", 0)
@@ -124,7 +186,41 @@ def _invoke_claude_cli(
     )
     output_tokens = usage.get("outputTokens", 0)
     stop_reason = payload.get("stop_reason", "end_turn")
+
+    global LAST_MODEL_USED
+    LAST_MODEL_USED = cli_model
+
     return text, input_tokens, output_tokens, stop_reason
+
+
+def _invoke_claude_cli(
+    model: str, system_prompt: str, user_message: str, timeout_s: int = 1800
+) -> tuple[str, int, int, str]:
+    """Invoke `claude -p` headlessly via the bundled Claude Code binary.
+
+    Draws from the Max subscription quota (OAuth via keychain), not metered
+    API spend. The user message is piped via stdin to skip argv length limits;
+    we run from /tmp so no CLAUDE.md / project memory is auto-discovered.
+
+    When the requested model is out of credits, retries down FALLBACK_MODELS
+    rather than letting the day's report go unpublished. Every other failure
+    (timeout, auth, transient rate limit) propagates to the caller's own retry.
+
+    Returns (text, input_tokens, output_tokens, stop_reason). Raises on failure.
+    """
+    chain = [model] + [m for m in FALLBACK_MODELS if m != model]
+    last_error: ModelUnavailableError | None = None
+
+    for candidate in chain:
+        try:
+            if candidate != model:
+                log.warning("Falling back to %s for this call", candidate)
+            return _run_claude_cli(candidate, system_prompt, user_message, timeout_s)
+        except ModelUnavailableError as e:
+            log.warning("%s", e)
+            last_error = e
+
+    raise last_error
 
 
 # Sections to split from the combined report.
@@ -1357,7 +1453,7 @@ title: "{title}"
 type: {report_slug}
 date: {today.isoformat()}
 generated_at: {datetime.now(timezone.utc).isoformat()}
-model: {MODEL}
+model: {LAST_MODEL_USED}
 input_tokens: {input_tokens}
 output_tokens: {output_tokens}
 source_count: {len(content_items)}

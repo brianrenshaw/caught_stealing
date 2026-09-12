@@ -26,7 +26,7 @@ The Cardinals digest is one of two morning report pipelines that share a foundat
 
 * `scripts/cardinals_daily_report.py`. The runner for this digest. Imports `_invoke_claude_cli` from `daily_analysis.py` but otherwise stands alone.
 * `app/services/cardinals_postgame.py`. Pulls the Baseball Savant `/gf?game_pk=...` gamefeed for the most recent Cardinals game and normalizes it into a single JSON payload.
-* `scripts/factcheck_cardinals.py`. A second Claude call (Fable 5) that fact-checks the Score and Data section against the postgame JSON plus the bbref play-by-play cross-reference. On fail the runner loops surgical edits up to `MAX_FACTCHECK_ATTEMPTS = 6` before quarantine.
+* `scripts/factcheck_cardinals.py`. A second Claude call (Opus 5) that fact-checks the Score and Data section against the postgame JSON plus the bbref play-by-play cross-reference. On fail the runner loops surgical edits up to `MAX_FACTCHECK_ATTEMPTS = 6` before quarantine.
 * `scripts/republish_to_blot.sh`. Recovery tool for republishing an existing local MD without regenerating it.
 * The four `docs/cardinals-blot*.{css,html}` template files that style the Blot blog.
 
@@ -177,7 +177,7 @@ Written only when the report fails fact-check twice. Lists every unsupported cla
 | 3:00 AM | (same) | Step 2 | Fetch RSS blogs (FanGraphs, Pitcher List, RotoWire, Viva El Birdos, Redbird Rants, The Cardinal Nation) |
 | 3:00 AM | (same) | Step 3 | Download new podcast episodes (Locked On, In This League, CBS, FantasyPros, Locked On Cardinals, Wednesday With Walton and Reis, B-Schaeff Daily) |
 | 3:00 AM | (same) | Step 3.5 | Yahoo ETL refresh (rosters plus standings. Fantasy only but runs first) |
-| 3:00 AM | (same) | Step 4 | Generate fantasy daily intel report via Fable 5 |
+| 3:00 AM | (same) | Step 4 | Generate fantasy daily intel report via Opus 5 |
 | 3:00 AM | (same) | Step 4.4 | **Generate Cardinals digest.** See "How the Game-Narrative Pipeline Works" |
 | 3:00 AM | (same) | Step 4.45 | **Generate MLB daily roundup.** Sibling pipeline. See `docs/mlb-roundup-process-doc.md` |
 | 3:00 AM | (same) | Step 4.5 | Render fantasy MD to PDF via `md2pdf cardinals` (Cardinals + MLB roundup MDs intentionally **not** rendered) |
@@ -209,8 +209,8 @@ The python script `scripts/cardinals_daily_report.py` runs this sequence:
 3. **Fetch MLB news headlines** (ESPN MLB plus MLB.com RSS) for the Around the League section.
 4. **Fetch analysis headlines** from 9 baseball/fantasy feeds for the Interesting Analysis section.
 5. **Build the user prompt.** System prompt plus section instructions plus postgame JSON plus Cardinals content plus MLB headlines plus analysis headlines. Typical size: ~170k chars / ~44k tokens.
-6. **Invoke Fable 5** via `_invoke_claude_cli` (Max subscription, no API spend). Timeout 1800s with one retry on `subprocess.TimeoutExpired`.
-7. **Fact-check** the generated Score and Data section against the postgame JSON + bbref PBP (`factcheck_score_and_data` in `scripts/factcheck_cardinals.py`, Fable 5).
+6. **Invoke Opus 5** via `_invoke_claude_cli` (Max subscription, no API spend). Timeout 1800s with one retry on `subprocess.TimeoutExpired`.
+7. **Fact-check** the generated Score and Data section against the postgame JSON + bbref PBP (`factcheck_score_and_data` in `scripts/factcheck_cardinals.py`, Opus 5).
 8. **If fail:** apply a **surgical-edit retry**. The runner sends Claude the previous draft verbatim plus only the flagged phrases plus instructions to edit ONLY those phrases. Claude returns the full draft with surgical changes only; unflagged paragraphs are preserved character-for-character. Re-fact-check.
 9. **Loop steps 7-8** up to `MAX_FACTCHECK_ATTEMPTS` (currently 6). Each pass shrinks the issue surface without introducing new errors in untouched paragraphs.
 10. **If loop converges (pass):** write the local MD with frontmatter plus sources footer, then `_publish_to_blot()` writes the Blot post to the Dropbox folder.
@@ -263,7 +263,7 @@ The prompt's Game Analysis instructions explicitly tell the model that `wpa.key_
 
 Beat-writer prose drifts in three predictable ways. **Rounding drift:** a 99.4 mph fastball gets rounded to 99 mph, then to "high-90s heat", then to "triple-digit heat". **Pairing drift:** a pitch attributed to one batter in `top_whiffs` gets paired with a different batter in prose. **Inference drift:** Claude infers an inning-run total ("a four-run fifth") or an outs count ("two-out homer") or a pitcher-exit timing ("chased early") from context rather than reading the explicit JSON field. Cumulative season stats ("his MLB co-lead in saves") cannot be verified at all, only flagged.
 
-The fact-checker is a separate Fable 5 call (`factcheck_score_and_data` in `scripts/factcheck_cardinals.py`) with a strict system prompt that enumerates every verifiable claim category (velocity, EV, distance, xBA, spin, LA, WPA, score, inning-runs, pitching_line, rbi, outs, pitcher_exit, team, game_score, season-total, forward-looking, source-citation, name) plus categories that must be flagged as fabrication. It runs against TWO sources jointly: the Savant gamefeed payload AND a Baseball Reference cross-reference (`bbref.play_by_play` rows + `bbref.game_scores`). A claim is supported when EITHER source confirms it; flagged when both contradict or neither supports. The bbref PBP is especially load-bearing for catching inning-run inferences, outs-when-the-play-happened errors, pitcher-exit errors, and base-runner-advancement misreads. The checker outputs strict JSON with verdict, issue_count, and per-issue category plus reasoning. WPA arithmetic is accepted within 0.5pt tolerance: pre-play STL WP = `stl_wp_after_pct - wpa_delta_pct_stl` is a valid derivation.
+The fact-checker is a separate Opus 5 call (`factcheck_score_and_data` in `scripts/factcheck_cardinals.py`) with a strict system prompt that enumerates every verifiable claim category (velocity, EV, distance, xBA, spin, LA, WPA, score, inning-runs, pitching_line, rbi, outs, pitcher_exit, team, game_score, season-total, forward-looking, source-citation, name) plus categories that must be flagged as fabrication. It runs against TWO sources jointly: the Savant gamefeed payload AND a Baseball Reference cross-reference (`bbref.play_by_play` rows + `bbref.game_scores`). A claim is supported when EITHER source confirms it; flagged when both contradict or neither supports. The bbref PBP is especially load-bearing for catching inning-run inferences, outs-when-the-play-happened errors, pitcher-exit errors, and base-runner-advancement misreads. The checker outputs strict JSON with verdict, issue_count, and per-issue category plus reasoning. WPA arithmetic is accepted within 0.5pt tolerance: pre-play STL WP = `stl_wp_after_pct - wpa_delta_pct_stl` is a valid derivation.
 
 The retry semantics are now a **loop with surgical edits**, not a single full-regeneration retry.
 
@@ -313,7 +313,7 @@ The DB stores ASCII forms ("Ivan Herrera", "Jose Fermin"), but Savant gamefeed a
 | File | Location | Purpose |
 |---|---|---|
 | `cardinals_daily_report.py` | `scripts/` | Main runner. Loads content, fetches postgame, builds prompt, invokes Opus, loops fact-check + surgical edits up to `MAX_FACTCHECK_ATTEMPTS`, writes local MD, publishes to Blot |
-| `factcheck_cardinals.py` | `scripts/` | Fable 5 fact-checker. Cross-references both Savant gamefeed and bbref PBP. Standalone CLI for ad-hoc verification. Importable by the runner. Reads report date from frontmatter or filename prefix |
+| `factcheck_cardinals.py` | `scripts/` | Opus 5 fact-checker. Cross-references both Savant gamefeed and bbref PBP. Standalone CLI for ad-hoc verification. Importable by the runner. Reads report date from frontmatter or filename prefix |
 | `cardinals_postgame.py` | `app/services/` | Builds the postgame JSON payload from Savant gamefeed plus statsapi boxscore plus line score plus bbref cross-reference plus `rbi`/`season_total` annotations. Fallback to pybaseball |
 | `bbref_boxscore.py` | `app/services/` | Scrapes baseball-reference.com box score pages for play-by-play, per-pitcher game_score, and game info. Polite scraping (24h cache, 1.5s inter-request delay, browser UA) |
 | `play_annotations.py` | `app/services/` | Shared helpers: derives `rbi` from "X scores" mentions in play descriptions, extracts `season_total` from parenthetical totals like "homers (11)". Used by both Cardinals digest and MLB roundup |
@@ -326,7 +326,7 @@ The DB stores ASCII forms ("Ivan Herrera", "Jose Fermin"), but Savant gamefeed a
 | `podcast_transcriber.py` | `scripts/` | Shared podcast downloader + transcriber (calls `mw transcribe`, writes markdown to `transcripts/`). Cardinals-specific feed keys: `locked_on_cardinals`, `walton_and_reis`, `bschaeff_daily` |
 | `mlb_daily_roundup.py` | `scripts/` | Sibling runner for the MLB-wide roundup. Same fact-check + surgical-edit loop pattern. See `docs/mlb-roundup-process-doc.md` |
 | `mlb_roundup.py` | `app/services/` | Per-game payload builder for the MLB roundup. Iterates the day's slate, fetches Savant gamefeed + bbref for each game |
-| `factcheck_mlb_roundup.py` | `scripts/` | Fable 5 fact-checker for the MLB roundup. Verifies all per-game summaries against per-game JSON + bbref + full standings |
+| `factcheck_mlb_roundup.py` | `scripts/` | Opus 5 fact-checker for the MLB roundup. Verifies all per-game summaries against per-game JSON + bbref + full standings |
 
 ### Templates and styling
 
@@ -378,7 +378,7 @@ A copy of each plist also lives at `/Users/brianrenshaw/Projects/` for editing c
 fantasy_baseball_br/
 ├── scripts/
 │   ├── cardinals_daily_report.py        # Main runner
-│   ├── factcheck_cardinals.py           # Fable 5 fact-checker (also standalone CLI)
+│   ├── factcheck_cardinals.py           # Opus 5 fact-checker (also standalone CLI)
 │   ├── republish_to_blot.sh             # Recovery: re-push existing MD to Blot
 │   ├── daily_content_ingest.sh          # Shared 3 AM wrapper (Step 4.4 = Cardinals)
 │   ├── verify_daily_ingest.sh           # Shared 4 AM verifier
@@ -447,7 +447,7 @@ uv run python -m scripts.factcheck_cardinals \
   data/content/analysis/2026-05-11_cardinals-daily.md
 ```
 
-Re-fetches the postgame payload (the date is parsed from frontmatter. If missing, from the filename prefix) and asks Fable 5 to verify the Score and Data section against it. Prints verdict plus issue list. Useful after hand-editing a quarantined draft.
+Re-fetches the postgame payload (the date is parsed from frontmatter. If missing, from the filename prefix) and asks Opus 5 to verify the Score and Data section against it. Prints verdict plus issue list. Useful after hand-editing a quarantined draft.
 
 `--json` flag emits the strict JSON output instead of human-readable text.
 
@@ -535,7 +535,7 @@ Edit `docs/cardinals-blot.css`. Then paste the file content into the Blot templa
 
 The system prompt in `scripts/factcheck_cardinals.py` (line 34) is where the strictness lives. The "MUST BE VERIFIED" and "MUST BE FLAGGED" lists drive what gets caught. The "DO NOT NEED VERIFICATION" list defines acceptable beat-writer color. Adding to this list reduces false positives at the cost of letting more drift through.
 
-To switch the model: change `FACTCHECK_MODEL` at the top of the file (currently `claude-fable-5`). Opus is slower but catches subtler contradictions. Sonnet is faster and catches most of what we've seen in practice. The user is on Max 20x. Quota is sunk cost, so model choice is purely a runtime decision.
+To switch the model: change `FACTCHECK_MODEL` at the top of the file (currently `claude-opus-5`). Opus is slower but catches subtler contradictions. Sonnet is faster and catches most of what we've seen in practice. The user is on Max 20x. Quota is sunk cost, so model choice is purely a runtime decision.
 
 ### Disable the fact-check gate
 
@@ -683,3 +683,5 @@ Order matters. Skipping a step here will silently fail later in unhelpful ways.
 | 2026-07-10 | Daily report pipelines bumped from Opus 4.8 to Fable 5. `MODEL` and `FACTCHECK_MODEL` across all five entry points (`cardinals_daily_report.py`, `factcheck_cardinals.py`, `daily_analysis.py`, `mlb_daily_roundup.py`, `factcheck_mlb_roundup.py`) now read `claude-fable-5`. Fable 5 is the current Claude 5 flagship; verified available via `claude -p --model claude-fable-5`. |
 | 2026-07-10 | Verifier hardened after the July 3-8 six-day outage went unnoticed. `scripts/verify_daily_ingest.sh` now treats a missing Cardinals daily local MD and a missing MLB roundup local MD (or its Blot post) as hard FAIL rather than soft WARN, so the 4 AM macOS notification fires on day one. Root cause of the outage was the VSCode-bundled Claude CLI (extension versions 2.1.199-2.1.204) hanging headless in launchd; the writer subprocess hit the 1800s timeout each day. Extension version 2.1.205+ resolved the hang. |
 | 2026-08-23 | Analysis-post prose drafting moved to Fable 5. The daily pipelines were already on Fable since 2026-07-10; this covers the hand-written long-form posts, which had no model setting because they were drafted in-session. `.claude/skills/analysis-post/SKILL.md` now splits the work: numbers are computed in code and frozen into a facts brief, a Fable subagent drafts the prose against that brief under a contract forbidding it to compute or infer any figure, and `scripts/analysis/check_numbers.py` gates the draft by reporting every number absent from the brief. The gate normalizes spelled-out numbers, so "Twenty-nine runs" checks against `29`. On the finished 10KB Stanek post it flagged one line out of roughly 150 numbers. Adversarial verification now runs on a different model from the one that drafted. In the first Fable run the contract held: it declined to assert two rankings the brief listed only as table rows and reported them as missing. |
+| 2026-09-01 | Model fallback added after the September 1 run published nothing. The Fable 5 credit pool ran dry and all three writers (`daily_analysis.py`, `cardinals_daily_report.py`, `mlb_daily_roundup.py`) died on `claude -p exited 1:` with an empty message, because `_invoke_claude_cli()` reported `proc.stderr` while the CLI puts the real text (`"You've reached your Fable 5 limit"`, `api_error_status: 429`) in the stdout JSON. The helper now parses stdout on non-zero exit, raises `ModelUnavailableError` when the message names a credit limit, and retries the call down `FALLBACK_MODELS` (default `claude-opus-5`, overridable via `CLAUDE_FALLBACK_MODELS`, empty string disables). The model that answered is stamped into Daily Intel frontmatter via `LAST_MODEL_USED`. All five entry points inherit this through the shared helper. The CLI's own `--fallback-model` flag does not cover this case; tested against the live exhausted quota, it still exits 1. |
+| 2026-09-12 | All Lankford Legends generation moved from Fable 5 to Opus 5. `MODEL` and `FACTCHECK_MODEL` across all five entry points (`cardinals_daily_report.py`, `factcheck_cardinals.py`, `daily_analysis.py`, `mlb_daily_roundup.py`, `factcheck_mlb_roundup.py`) now read `claude-opus-5`, and the `FALLBACK_MODELS` default moved from `claude-opus-5` to `claude-sonnet-5` so a drained Opus pool still publishes. `.claude/skills/analysis-post/SKILL.md` drafts long-form prose with `model: "opus"`; its step 5 verifier must be a different model, and the dry-pool escape hatch is now Sonnet. |

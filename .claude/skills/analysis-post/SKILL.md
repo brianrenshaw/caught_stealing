@@ -1,6 +1,6 @@
 ---
 name: analysis-post
-description: Write, verify, and publish a long-form Cardinals Analysis post to the Blot site (Posts/Analysis). Use when Brian asks for an analysis post, a statistical writeup, a deep-dive piece, or an update to an existing Analysis post. Numbers are computed in code and frozen into a facts brief, the prose is drafted by Fable 5 against that brief, and a provenance gate, adversarial verification, and an audit pass run before it ships. Not for the automated daily reports.
+description: Write, verify, and publish a long-form Cardinals Analysis post to the Blot site (Posts/Analysis). Use when Brian asks for an analysis post, a statistical writeup, a deep-dive piece, or an update to an existing Analysis post. Numbers are computed in code and frozen into a facts brief, the prose is drafted by Opus 5 against that brief, and a provenance gate, adversarial verification, and an audit pass run before it ships. Not for the automated daily reports.
 ---
 
 # Analysis Post Workflow
@@ -126,11 +126,17 @@ Voice and vocabulary (memory files carry the full versions):
 Body file is prose only: no metadata header, no leading H1 (Blot takes the
 title from the metadata the publisher writes).
 
-## 3. Draft with Fable, then gate the numbers
+## 3. Draft with Opus, then gate the numbers
 
-The analysis is yours and the sentences are Fable's. Spawn one subagent with
-`model: "fable"` and give it four things: the facts brief in full, every rule in
+The analysis is yours and the sentences are Opus 5's. Spawn one subagent with
+`model: "opus"` and give it four things: the facts brief in full, every rule in
 step 2, the thesis and section order you want, and this contract stated plainly.
+
+Each model bills against its own credit pool. When Opus is dry the agent comes
+back with a limit message instead of a draft, in which case draft with
+`model: "sonnet"` and pick a verifier in step 5 that is not Sonnet. The daily
+pipelines fall back on their own (`FALLBACK_MODELS` in
+`scripts/daily_analysis.py`); this step is the one that needs a human decision.
 
 > Every number in your draft must already appear in the brief. Do not compute,
 > derive, round, convert, or infer any number, including totals, percentages,
@@ -159,8 +165,8 @@ first run came back refusing to say Stanek led the club in holds, because the
 brief listed the counts without stating who led. Put rankings and superlatives
 in the brief as claims, not as tables to be read off.
 
-Read the draft as an editor afterward. Fable writes the sentences, you own the
-argument, and a framing that misses the point is yours to fix. It keeps the
+Read the draft as an editor afterward. The subagent writes the sentences, you
+own the argument, and a framing that misses the point is yours to fix. It keeps the
 vocabulary and comma rules and it still slips on the structural tells, so hunt
 those specifically. The tell it produces most is a sentence introducing a table
 by describing what the table does ("The table sets his season beside the rest of
