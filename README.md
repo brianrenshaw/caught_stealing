@@ -1,5 +1,12 @@
 # Lankford Legends
 
+> **2026-11-29: the fantasy side is retired.** What runs now is the Lankford Legends blog on Blot
+> (briandrenshaw.blot.im): the daily Cardinals report and the MLB roundup, written at 3 AM by
+> `scripts/daily_content_ingest.sh` from the blogs and podcasts (the fantasy podcasts too). The
+> Yahoo sync, the fantasy report and the Fly web app are off: the Fly app `fantasy-baseball-br` is
+> stopped (no machines; its volume and database are kept), and the GitHub deploy workflow is gone.
+> The fantasy code below is kept for reference.
+
 A personal fantasy baseball analysis app built on the Yahoo Fantasy API. Blends Statcast data, consensus projections (Steamer/ZiPS/ATC), and AI-powered analysis into a single dashboard for roster optimization, trade evaluation, waiver recommendations, and weekly matchup breakdowns.
 
 Built by **Brian Renshaw** with [Claude Code](https://claude.ai/claude-code).

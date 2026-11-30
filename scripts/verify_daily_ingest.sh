@@ -33,16 +33,6 @@ if [ -f "$INGEST_LOG" ]; then
     grep -q "Content ingest finished:" "$INGEST_LOG" && f=1 || f=0
     check "ingest reached final marker" "$f" "no 'Content ingest finished:' line in $INGEST_LOG"
 
-    grep -q "PIPELINE COMPLETE.*'status': 'success'" "$INGEST_LOG" && f=1 || f=0
-    check "Yahoo ETL succeeded" "$f" "no 'PIPELINE COMPLETE status: success' line"
-
-    UPLOADED_LINE=$(grep "^Uploaded [0-9]* report" "$INGEST_LOG" | tail -1)
-    UPLOADED_N=$(echo "$UPLOADED_LINE" | grep -oE "[0-9]+" | head -1)
-    if [ -n "$UPLOADED_N" ] && [ "$UPLOADED_N" -gt 0 ]; then
-        check "Fly upload count" 1 ""
-    else
-        check "Fly upload count" 0 "Uploaded line missing or 0 (got: '$UPLOADED_LINE')"
-    fi
 else
     check "ingest log exists" 0 "missing $INGEST_LOG"
 fi
@@ -52,17 +42,6 @@ if [ "$ANALYSIS_COUNT" -gt 0 ]; then
     check "analysis markdowns for today (n=$ANALYSIS_COUNT)" 1 ""
 else
     check "analysis markdowns for today" 0 "no ${TODAY}_*.md files in $ANALYSIS_DIR"
-fi
-
-if [ -f "$DB_PATH" ]; then
-    DB_AGE_HOURS=$(( ( $(date +%s) - $(stat -f %m "$DB_PATH") ) / 3600 ))
-    if [ "$DB_AGE_HOURS" -lt 6 ]; then
-        check "DB recently updated (${DB_AGE_HOURS}h ago)" 1 ""
-    else
-        check "DB recently updated" 0 "fantasy_baseball.db last modified ${DB_AGE_HOURS}h ago"
-    fi
-else
-    check "DB exists" 0 "missing $DB_PATH"
 fi
 
 # Hard check: Cardinals daily report present. Escalated from soft WARN to hard FAIL
@@ -145,7 +124,7 @@ echo "FAILED CHECKS: ${#problems[@]}"
 } >> "$PROBLEMS_LOG"
 
 NOTIF_BODY=$(printf '%s\n' "${problems[@]}" | head -3)
-osascript -e "display notification \"${NOTIF_BODY//\"/\\\"}\" with title \"Fantasy Baseball ingest FAILED\" subtitle \"$TODAY — see verify_problems.log\"" 2>/dev/null || true
+osascript -e "display notification \"${NOTIF_BODY//\"/\\\"}\" with title \"Lankford Legends ingest FAILED\" subtitle \"$TODAY — see verify_problems.log\"" 2>/dev/null || true
 
 echo "$TODAY $(date +%H:%M:%S) FAIL (${#problems[@]} problems)" > "$STATUS_FILE"
 exit 1

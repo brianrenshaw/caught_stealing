@@ -1,8 +1,14 @@
 #!/bin/bash
-# Daily content ingestion for fantasy baseball analysis.
+# Daily content ingestion for the Lankford Legends blog (Blot).
 # 1. Fetches blog articles from RSS feeds
-# 2. Downloads + transcribes podcast episodes via the MacWhisper CLI
+# 2. Downloads + transcribes podcast episodes via the MacWhisper CLI (the fantasy
+#    podcasts too: their non-fantasy segments feed the Cardinals report)
+# 3. Writes the Cardinals daily report and the MLB roundup, each published to Blot
 # Designed to be run by launchd at 3 AM.
+#
+# 2026-11-29: the fantasy side is retired. The Yahoo league sync, the fantasy
+# report, its PDF and Readdle copy, and the upload to the Fly app are gone, and
+# the Fly app (fantasy-baseball-br) is stopped.
 
 set -euo pipefail
 
@@ -35,24 +41,10 @@ uv run python -m scripts.podcast_transcriber --days 2 --max-episodes 5 || {
     echo "WARNING: Podcast downloader/transcriber failed"
 }
 
-# Step 3.5: Refresh Yahoo league data (standings, rosters) before analysis
-echo ""
-echo "--- Yahoo League Sync ---"
-uv run python -m app.etl.pipeline || {
-    echo "WARNING: Yahoo league sync failed — analysis may use stale data"
-}
-
-# Step 4: Generate daily analysis reports from ingested content
-echo ""
-echo "--- Daily Analysis ---"
-uv run python -m scripts.daily_analysis || {
-    echo "WARNING: Daily analysis generation failed"
-}
-
 ANALYSIS_DIR="$PROJECT_DIR/data/content/analysis"
 TODAY=$(date +%Y-%m-%d)
 
-# Step 4.4: Generate Cardinals-only daily report (parallel to fantasy report).
+# Step 3: Generate the Cardinals daily report (published to Blot inside the script).
 # Pulls Cardinals-specific blogs/podcasts + yesterday's MLB postgame Statcast data.
 echo ""
 echo "--- Cardinals Daily Report ---"
@@ -60,94 +52,13 @@ uv run python -m scripts.cardinals_daily_report || {
     echo "WARNING: Cardinals daily report generation failed"
 }
 
-# Step 4.45: League-wide MLB roundup. Ships to Blot only (Posts/MLB/ subfolder).
+# Step 4: League-wide MLB roundup. Ships to Blot only (Posts/MLB/ subfolder).
 # Non-fatal — a Savant outage here shouldn't kill the rest of the pipeline.
 echo ""
 echo "--- MLB Daily Roundup ---"
 uv run python -m scripts.mlb_daily_roundup || {
     echo "WARNING: MLB daily roundup generation failed"
 }
-
-# Step 4.5: Render the fantasy report to a Cardinals-themed PDF.
-# Only the fantasy report flows through PDF + Readdle + Fly; the Cardinals
-# digest ships to Blot only (the python script publishes inside Step 4.4).
-echo ""
-echo "--- PDF Export (Cardinals theme) ---"
-MD2PDF="$HOME/Projects/md2pdf/md2pdf.mjs"
-RENDERED_PDFS=()
-
-# Fantasy report (only one of weekly-intel / daily-intel exists per day).
-FANTASY_MD=""
-for candidate in "$ANALYSIS_DIR/${TODAY}_weekly-intel.md" "$ANALYSIS_DIR/${TODAY}_daily-intel.md"; do
-    if [ -f "$candidate" ]; then
-        FANTASY_MD="$candidate"
-        break
-    fi
-done
-
-if [ ! -x "$(command -v node)" ] || [ ! -f "$MD2PDF" ]; then
-    echo "WARNING: skipped PDF export (node or $MD2PDF missing)"
-elif [ -z "$FANTASY_MD" ]; then
-    echo "WARNING: no compiled fantasy markdown found for $TODAY"
-else
-    if node "$MD2PDF" cardinals "$FANTASY_MD" >/dev/null 2>&1; then
-        pdf="${FANTASY_MD%.md}.pdf"
-        echo "Rendered: $(basename "$pdf")"
-        RENDERED_PDFS+=("$pdf")
-    else
-        echo "WARNING: PDF render failed for $(basename "$FANTASY_MD")"
-    fi
-fi
-
-# Step 4.6: Copy each rendered PDF into the Readdle iCloud sync folder for mobile.
-echo ""
-echo "--- Sync compiled PDFs to Readdle iCloud folder ---"
-READDLE_DIR="$HOME/Library/Mobile Documents/3L68KQB4HG~com~readdle~CommonDocuments/Documents/Fantasy Baseball Analysis"
-if [ ! -d "$READDLE_DIR" ]; then
-    echo "WARNING: Readdle sync folder not found at $READDLE_DIR"
-elif [ ${#RENDERED_PDFS[@]} -eq 0 ]; then
-    echo "WARNING: no PDFs to sync"
-else
-    SYNCED=0
-    for pdf in "${RENDERED_PDFS[@]}"; do
-        if cp "$pdf" "$READDLE_DIR/"; then
-            echo "Copied: $(basename "$pdf") to Readdle"
-            SYNCED=$((SYNCED + 1))
-        else
-            echo "WARNING: copy to Readdle failed for $(basename "$pdf")"
-        fi
-    done
-    echo "Synced $SYNCED PDF(s) to Readdle"
-fi
-
-# Step 5: Upload fantasy markdown reports to Fly.io volume (markdown only —
-# web app renders MD). The Cardinals digest is intentionally excluded — that
-# report ships to Blot only, not the Fly-hosted fantasy web app.
-echo ""
-echo "--- Syncing Fantasy Markdown Reports to Fly.io ---"
-UPLOADED=0
-for f in "$ANALYSIS_DIR/${TODAY}"_*.md; do
-    [ -f "$f" ] || continue
-    BASENAME=$(basename "$f")
-    # Skip Blot-only reports (Cardinals digest, MLB roundup) — ship to Blot, not Fly.
-    case "$BASENAME" in
-        *cardinals-daily*) continue ;;
-        *mlb-roundup*) continue ;;
-    esac
-    # `sftp put` silently SKIPS when the destination exists (e.g., a regen
-    # within the same day). Delete first so the upload always reflects local.
-    flyctl ssh console --app fantasy-baseball-br -C "rm -f /data/content/analysis/$BASENAME" >/dev/null 2>&1
-    flyctl ssh sftp shell --app fantasy-baseball-br <<EOF
-put $f /data/content/analysis/$BASENAME
-EOF
-    if [ $? -eq 0 ]; then
-        echo "  Uploaded: $BASENAME"
-        UPLOADED=$((UPLOADED + 1))
-    else
-        echo "  WARNING: Failed to upload $BASENAME"
-    fi
-done
-echo "Uploaded $UPLOADED fantasy report(s) to Fly.io"
 
 echo ""
 echo "=========================================="
