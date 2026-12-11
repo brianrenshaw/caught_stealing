@@ -40,7 +40,7 @@ from pathlib import Path
 import feedparser
 import httpx
 from dotenv import load_dotenv
-from podcast_core import mw, net
+from podcast_core import mw, net, speech, vocab
 from podcast_core.transcript_format import (
     build_timestamped_markdown,
     filename_for,
@@ -174,15 +174,30 @@ ensure_macwhisper_running = mw.ensure_macwhisper_running
 detect_audio_ext = mw.detect_audio_ext
 
 
-def transcribe_audio(audio_path: Path) -> tuple[str | None, list[tuple[float, str]] | None]:
-    """Transcribe one episode, returning (prose, segments). See `podcast_core.mw`."""
-    return mw.transcribe(audio_path, TRANSCRIBE_TIMEOUT)
+def transcribe_audio(audio_path: Path, metadata: dict | None = None) -> speech.Transcript | None:
+    """Transcribe one episode. See `podcast_core.speech`.
+
+    The episode's own names (show, hosts, title, show notes) go to Whisper as a word
+    list so it spells them right, and feeds marked ``"speakers": True`` get their
+    voices told apart. Both need the speech helper; without it this is MacWhisper as
+    before.
+    """
+    metadata = metadata or {}
+    feed = PODCAST_FEEDS.get(metadata.get("source", ""), {}) or {}
+    return speech.transcribe(
+        audio_path,
+        TRANSCRIBE_TIMEOUT,
+        vocab=vocab.for_episode(metadata, feed),
+        speakers=speech.want_speakers(feed),
+        speaker_count=feed.get("speaker_count"),
+    )
 
 
 def write_timestamped_transcript(
     stem: str,
     segments: list[tuple[float, str]],
     metadata: dict,
+    model: str | None = None,
 ) -> Path | None:
     """Write the timestamped twin of a transcript, from the same MacWhisper pass.
 
@@ -217,7 +232,7 @@ def write_timestamped_transcript(
     try:
         TIMESTAMPED_DIR.mkdir(parents=True, exist_ok=True)
         out_path = TIMESTAMPED_DIR / filename_for(date_short, title)
-        content = build_timestamped_markdown(segments, payload, mw.active_model())
+        content = build_timestamped_markdown(segments, payload, model or mw.active_model())
         out_path.write_text(content, encoding="utf-8")
         return out_path
     except OSError as e:
@@ -236,7 +251,8 @@ def build_markdown(stem: str, transcript_text: str, metadata: dict) -> str:
     duration = metadata.get("duration", "")
     description = metadata.get("description", "")
     audio_file = metadata.get("audio_file", f"{stem}.mp3")
-    word_count = len(transcript_text.split())
+    # Words said: a transcript with speakers carries name labels that are not counted.
+    word_count = metadata.get("word_count") or len(transcript_text.split())
 
     safe_title = title.replace('"', '\\"')
     frontmatter = (
@@ -387,19 +403,20 @@ def transcribe_pending(keep_audio: bool = False) -> int:
             continue
 
         log.info("  Transcribing: %s", stem)
-        transcript_text, segments = transcribe_audio(audio_path)
-        if not transcript_text:
+        result = transcribe_audio(audio_path, metadata)
+        if result is None or not result.text:
             log.warning("    Skipping (empty or failed). Audio kept for retry.")
             continue
+        transcript_text, segments = result.text, result.segments
 
-        content = build_markdown(stem, transcript_text, metadata)
+        content = build_markdown(stem, transcript_text, {**metadata, "word_count": result.words})
         md_path = TRANSCRIPT_DIR / md_filename
         md_path.write_text(content, encoding="utf-8")
 
         if segments:
-            write_timestamped_transcript(stem, segments, metadata)
+            write_timestamped_transcript(stem, segments, metadata, result.model)
 
-        word_count = len(transcript_text.split())
+        word_count = result.words
         manifest["transcripts"][md_filename] = {
             "title": metadata.get("title", stem),
             "source": metadata.get("source", "unknown"),
@@ -514,7 +531,7 @@ def run(
     # Anything in pending/ (new downloads + any backlog from prior failed runs)
     pending_audio = list(PENDING_DIR.glob("*.mp3"))
     if pending_audio:
-        ensure_macwhisper_running()
+        speech.ensure_ready()  # opens MacWhisper only when it is the engine
         count = transcribe_pending(keep_audio=keep_audio)
         log.info("Done. Transcribed %d episode(s).", count)
     else:
